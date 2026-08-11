@@ -1,0 +1,6 @@
+# Generated model data and outputs
+/data/
+
+# Python bytecode generated in this repository
+__pycache__/
+*.pyc
