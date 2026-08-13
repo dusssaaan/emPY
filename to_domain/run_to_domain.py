@@ -64,9 +64,9 @@ parameters = emPY_config_file["parameters"]
 check_regrid=emPY_config_file["check_regrid"]
 
 #set mask out file for the area sources
-if 'mask_area' in emPY_config_file.__dir__(): mask_area=emPY_config_file["mask_area"]
+if 'mask_area' in emPY_config_file: mask_area=emPY_config_file["mask_area"]
 #set shape file for masking out the point sources
-if 'mask_point' in emPY_config_file.__dir__(): mask_point=emPY_config_file["mask_point"]
+if 'mask_point' in emPY_config_file: mask_point=emPY_config_file["mask_point"]
 
 ###############################################################################
 print('The regriding will be done for {}'.format(list(list_inv)), flush=True)

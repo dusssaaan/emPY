@@ -49,19 +49,40 @@ output_dir = emPY_config_file["speciate_output_dir"]
 spec=pd.read_csv( spec_file, comment='#')
 
 
-if 'list_inv_area_spec' in emPY_config_file.__dir__():
-    list_inv=emPY_config_file["list_inv_area_spec"]
-else: 
-    list_inv=os.listdir(input_dir)
-    if os.path.isdir(input_dir+'/point_sources'):
-       list_inv.remove('point_sources')
-
-if 'list_inv_point_spec' in emPY_config_file.__dir__():
-    list_point=emPY_config_file["list_inv_point_spec"]
+if 'list_inv_area_spec' in emPY_config_file:
+    list_inv = list(emPY_config_file["list_inv_area_spec"])
 else:
-    if os.path.isdir(input_dir+'/point_sources'):
-       list_point = sorted( os.listdir(input_dir+'/point_sources') ) 
-    else: list_point=False
+    list_inv = [
+        name for name in emPY_config_file["list_inv"]
+        if emPY_config_file["dic_inv"][name]["source_type"] in ("A", "L")
+        or (
+            emPY_config_file["dic_inv"][name]["source_type"] == "P"
+            and emPY_config_file["dic_inv"][name].get("def_heights") == "zero"
+        )
+    ]
+
+if 'list_inv_point_spec' in emPY_config_file:
+    list_point = list(emPY_config_file["list_inv_point_spec"])
+else:
+    list_point = [
+        name for name in emPY_config_file["list_inv"]
+        if emPY_config_file["dic_inv"][name]["source_type"] == "P"
+        and emPY_config_file["dic_inv"][name].get("def_heights") != "zero"
+    ]
+
+missing_area = [
+    name for name in list_inv
+    if not os.path.isdir(os.path.join(input_dir, name))
+]
+missing_point = [
+    name for name in list_point
+    if not os.path.isfile(os.path.join(input_dir, "point_sources", name))
+]
+if missing_area or missing_point:
+    sys.exit(
+        "Missing selected to_domain outputs: "
+        f"gridded={missing_area}, point={missing_point}"
+    )
 ###########################################################################################################
 start_time = time.time()
 
