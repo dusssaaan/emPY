@@ -53,8 +53,8 @@ def point_to_domain(emis_file,output_dir, name, def_emis, projection, inProj, gr
 
     emis_file=emis_file[(emis_file['x']>=XORIG)]
     emis_file=emis_file[(emis_file['y']>=YORIG)]
-    emis_file=emis_file[(emis_file['x']<=XORIG+(nj-1)*XCELL)]
-    emis_file=emis_file[(emis_file['y']<=YORIG+(ni-1)*XCELL)]
+    emis_file=emis_file[(emis_file['x']<XORIG+nj*XCELL)]
+    emis_file=emis_file[(emis_file['y']<YORIG+ni*XCELL)]
 
     
     #############################################################################

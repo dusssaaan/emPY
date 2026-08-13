@@ -47,8 +47,8 @@ def point_to_domain(emis_file,output_dir, name, def_emis, projection, inProj, gr
 
     emis_file=emis_file[(emis_file['x']>=XORIG)]
     emis_file=emis_file[(emis_file['y']>=YORIG)]
-    emis_file=emis_file[(emis_file['x']<=XORIG+(nj-1)*XCELL)]
-    emis_file=emis_file[(emis_file['y']<=YORIG+(ni-1)*XCELL)]
+    emis_file=emis_file[(emis_file['x']<XORIG+nj*XCELL)]
+    emis_file=emis_file[(emis_file['y']<YORIG+ni*XCELL)]
     
     if mask_out != False:
       mask=gpd.read_file(mask_out)
@@ -106,8 +106,8 @@ def regridding_control(emis_file, output_dir, name, def_emis,projection, inProj,
 
     emis_file=emis_file[(emis_file['x']>=XORIG)]
     emis_file=emis_file[(emis_file['y']>=YORIG)]
-    emis_file=emis_file[(emis_file['x']<=XORIG+(nj-1)*XCELL)]
-    emis_file=emis_file[(emis_file['y']<=YORIG+(ni-1)*XCELL)]
+    emis_file=emis_file[(emis_file['x']<XORIG+nj*XCELL)]
+    emis_file=emis_file[(emis_file['y']<YORIG+ni*XCELL)]
     
     dic_con={}
     for sn in emis_file['cat_internal'].unique():

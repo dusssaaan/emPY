@@ -39,7 +39,7 @@ def area_to_grid(emis_file, shape_file, output_dir, name, def_emis, projection, 
     
     
     shape_file=shape_file.to_crs(projection)
-    polyg=shapely.geometry.box(XORIG,YORIG,XORIG+(nj-1)*XCELL,YORIG+(ni-1)*XCELL,ccw=True)
+    polyg=shapely.geometry.box(XORIG,YORIG,XORIG+nj*XCELL,YORIG+ni*XCELL,ccw=True)
     shape_file=shape_file[shape_file['geometry'].intersects(polyg) == True]
            
     
@@ -134,7 +134,7 @@ def regridding_control(emis_file, shape_file, output_dir, name, def_emis, projec
     dic_con={}
     
     shape_file=shape_file.to_crs(projection)
-    polyg=shapely.geometry.box(XORIG,YORIG,XORIG+(nj-1)*XCELL,YORIG+(ni-1)*XCELL,ccw=True)
+    polyg=shapely.geometry.box(XORIG,YORIG,XORIG + nj*XCELL,YORIG+ ni*XCELL,ccw=True)
     shape_file=shape_file[shape_file['geometry'].intersects(polyg) == True]
 
     
