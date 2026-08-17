@@ -25,6 +25,7 @@ import os
 import time
 import sys
 import importlib
+from pathlib import Path
 from .src_speciate import group_point_sources as gps
 
 # load emPY_config_file and its arguments
@@ -44,6 +45,7 @@ em_cat_file = pd.read_csv(emPY_config_file["em_cat_file"]) #emission category fi
 spec_file  = emPY_config_file["spec_file"]
 input_dir  = emPY_config_file["speciate_input_dir"]
 output_dir = emPY_config_file["speciate_output_dir"]
+output_path = Path(output_dir).expanduser().resolve()
 
 # set the  spec file
 spec=pd.read_csv( spec_file, comment='#')
@@ -83,20 +85,19 @@ if missing_area or missing_point:
         "Missing selected to_domain outputs: "
         f"gridded={missing_area}, point={missing_point}"
     )
+
+output_path.mkdir(parents=True, exist_ok=True)
+for generated_file in output_path.glob("*.npy"):
+    generated_file.unlink()
+point_output_dir = output_path / "point_sources"
+for point_name in ("STACK_PARAM.nc", "speciate_points"):
+    point_output = point_output_dir / point_name
+    if point_output.is_file():
+        point_output.unlink()
+output_dir = str(output_path)
 ###########################################################################################################
 start_time = time.time()
 
-
-if os.path.exists(output_dir):
-   
-   print('deleting files in the {0} '.format(output_dir))
-   
-   os.system('rm -f {0}/*.npy'.format(output_dir))
-
-
-#creating output directory
-if not os.path.exists(output_dir):
-   os.makedirs(output_dir)
 
 ###############################################################################
 #Point sources
@@ -258,8 +259,6 @@ else:
     print('#################################')
 
     
-print('##################### Program run sucessfuly ########################################')
-print("Data are speciated in %s seconds ---" % (time.time() - start_time))
 
 
 
@@ -290,3 +289,21 @@ if len(list_inv)>0:
 
 
 
+
+required_outputs = []
+if list_inv and not any(output_path.glob("*.npy")):
+    required_outputs.append(str(output_path / "*.npy"))
+if list_point:
+    for point_name in ("STACK_PARAM.nc", "speciate_points"):
+        point_output = point_output_dir / point_name
+        if not point_output.is_file():
+            required_outputs.append(str(point_output))
+
+if required_outputs:
+    sys.exit(
+        "Run incomplete; expected outputs were not created: "
+        + ", ".join(required_outputs)
+    )
+
+print("##################### Program run successfully ########################################")
+print("Data were speciated in %s seconds ---" % (time.time() - start_time))

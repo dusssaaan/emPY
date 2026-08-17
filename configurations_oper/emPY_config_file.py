@@ -110,10 +110,10 @@ def emPY_config( datum= "01-01-2010", forecast = "00", start = 0 ):
     em_cat_file='/users/oko001/cmaq_oper_scripts/emPY_oper/case_run/emission_categories.csv'
     
     #list inventory for area sources which you want if other than to domain make specific list
-    #list_inv_area_spec=['CDV_faza2', 'TNO_SK_2015_A','pol_v1','pol_point','SVK_resHeat_15_85']   #'pol_point','pol_v1'
+    #list_inv_area_spec=['CDV_2019_new']   #'pol_point','pol_v1'
     
     #list inventory for point sources which you want if other than to domain make specific list
-    #list_inv_point_spec=['kominy_2022','TNO_SK_2015_P']
+    #list_inv_point_spec=['TNO_SK_2015_P']
     
     
     ##############################

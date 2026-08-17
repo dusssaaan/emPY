@@ -30,6 +30,7 @@ import time
 import os
 import sys
 import importlib
+from pathlib import Path
 
 from .src_to_domain import area_to_domain as area_to_domain 
 from .src_to_domain import point_to_domain_zero as point_to_domain_zero
@@ -56,6 +57,8 @@ dic_inv=emPY_config_file["dic_inv"]
 list_inv=emPY_config_file["list_inv"]
 #define output directory
 output_directory=emPY_config_file["to_domain_output_directory"]
+output_directory_path = Path(output_directory).expanduser().resolve()
+output_directory = str(output_directory_path)
 # stack default parameters
 parameters = emPY_config_file["parameters"]
 
@@ -73,22 +76,35 @@ print('The regriding will be done for {}'.format(list(list_inv)), flush=True)
 
 start_time_of_whole_program = time.time()
 
-#testing if input files in dictionaries exist
-
+# Validate all selected inputs before cleaning generated outputs.
+missing_inputs = []
 for name in list_inv:
-     
-    au=dic_inv[name]
-    
-    if 'input_file' in au.keys():
-        if not os.path.isfile(au['input_file']):
-           print('!!!!!!!!!!!!!!!!!!!!!!!!!!!!!')
-           print('Input File {} does not exist'.format(au['input_file'])) 
-        
-    if 'shape_file' in au.keys():    
-        if not os.path.isfile(au['shape_file']):
-          print('!!!!!!!!!!!!!!!!!!!!!!!!!!!!!')
-          print('Input File {} does not exist'.format(au['shape_file']))    
- 
+    inventory = dic_inv[name]
+    for input_key in ("input_file", "shape_file"):
+        input_file = inventory.get(input_key)
+        if input_file and not Path(input_file).is_file():
+            missing_inputs.append(input_file)
+if missing_inputs:
+    sys.exit("Missing input files: " + ", ".join(missing_inputs))
+
+output_directory_path.mkdir(parents=True, exist_ok=True)
+for name in list_inv:
+    inventory = dic_inv[name]
+    is_gridded = (
+        inventory["source_type"] in ("A", "L")
+        or (
+            inventory["source_type"] == "P"
+            and inventory.get("def_heights") == "zero"
+        )
+    )
+    if is_gridded:
+        inventory_dir = output_directory_path / name
+        for generated_file in inventory_dir.glob("*.npy"):
+            generated_file.unlink()
+    else:
+        point_file = output_directory_path / "point_sources" / name
+        if point_file.is_file():
+            point_file.unlink()
 
         
 for name in list_inv:    
@@ -98,11 +114,6 @@ for name in list_inv:
    
     output_dir='{0}/{1}'.format(output_directory,name)
     
-    if os.path.exists(output_dir):
-       
-       print('deleting files in the {0}/{1} inventory'.format(output_directory,name))
-       
-       os.system('rm -f {0}/{1}/*.npy'.format(output_directory,name))
        
 
     au=dic_inv[name]
@@ -199,22 +210,31 @@ for name in list_inv:
            nove=point_to_domain.point_to_domain(emis_file,output_dir, name, def_emis, projection, inProj, grid_params, mask_out)
 
                                           
-print('###############################################################################')
-print('Program run sucessfully!')        
-print('All data are in domain {0:.3f}'.format(time.time() - start_time_of_whole_program))
+missing_outputs = []
+for name in list_inv:
+    inventory = dic_inv[name]
+    is_gridded = (
+        inventory["source_type"] in ("A", "L")
+        or (
+            inventory["source_type"] == "P"
+            and inventory.get("def_heights") == "zero"
+        )
+    )
+    if is_gridded:
+        inventory_dir = output_directory_path / name
+        if not inventory_dir.is_dir() or not any(inventory_dir.glob("*.npy")):
+            missing_outputs.append(str(inventory_dir / "*.npy"))
+    else:
+        point_file = output_directory_path / "point_sources" / name
+        if not point_file.is_file():
+            missing_outputs.append(str(point_file))
 
+if missing_outputs:
+    sys.exit(
+        "Run incomplete; expected outputs were not created: "
+        + ", ".join(missing_outputs)
+    )
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+print("###############################################################################")
+print("Program run successfully!")
+print("All data are in domain {0:.3f}".format(time.time() - start_time_of_whole_program))
