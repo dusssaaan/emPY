@@ -59,7 +59,10 @@ def csv_to_processor_names(emis_file, dic_inv):
     pollutants=list(dic_inv['def_emis'].values())    
     print('')
         
-    if dic_inv['units']=='kg/year':
+    if dic_inv['units']=='Tg/year':
+       emis_file[pollutants]=emis_file[pollutants]/1e6
+       print('{} is in Tg/year and its transformed to t/year'.format(pollutants))
+    elif dic_inv['units']=='kg/year':
        emis_file[pollutants]=emis_file[pollutants]/1000.0
        print('{} is in kg/year and its transformed to t/year'.format(pollutants))
     elif dic_inv['units']=='g/year':
