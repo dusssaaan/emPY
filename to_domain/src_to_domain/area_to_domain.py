@@ -7,7 +7,7 @@ Function:
   in the grid and compare the numbers
 
 Libraries and modules needed: 
-libraries: numpy, shapely, time, os
+libraries: numpy, pandas, shapely, pyproj, netCDF4, time, os
 modules:
 
 Revision History:
@@ -17,9 +17,444 @@ Revision History:
 
 
 import numpy as np
+import pandas as pd
+import pyproj
 import shapely
 import time
 import os
+from netCDF4 import Dataset
+from pathlib import Path
+from shapely.ops import transform as shapely_transform
+
+
+def _coordinate_edges(centres, coordinate_name):
+    """Return cell edges for a strictly increasing regular 1-D coordinate."""
+    centres = np.asarray(centres, dtype=float)
+    if centres.ndim != 1 or centres.size < 2:
+        raise ValueError(f"{coordinate_name} must be a 1-D coordinate with at least two cells")
+
+    differences = np.diff(centres)
+    if np.any(differences <= 0):
+        raise ValueError(f"{coordinate_name} must be strictly increasing")
+    if not np.allclose(differences, np.median(differences), rtol=1e-4, atol=1e-7):
+        raise ValueError(f"{coordinate_name} must be regularly spaced")
+
+    edges = np.empty(centres.size + 1, dtype=float)
+    edges[1:-1] = (centres[:-1] + centres[1:]) / 2.0
+    edges[0] = centres[0] - differences[0] / 2.0
+    edges[-1] = centres[-1] + differences[-1] / 2.0
+    return edges
+
+
+def _domain_bounds_in_source_crs(projection, grid_params, source_crs):
+    """Transform a densified model-domain boundary to the source CRS."""
+    XORIG = grid_params['XORIG']
+    YORIG = grid_params['YORIG']
+    XCELL = grid_params['XCELL']
+    nj = grid_params['nj']
+    ni = grid_params['ni']
+    xmax = XORIG + nj * XCELL
+    ymax = YORIG + ni * XCELL
+
+    x_samples = np.linspace(XORIG, xmax, 101)
+    y_samples = np.linspace(YORIG, ymax, 101)
+    boundary_x = np.concatenate([
+        x_samples,
+        np.full_like(y_samples, xmax),
+        x_samples[::-1],
+        np.full_like(y_samples, XORIG),
+    ])
+    boundary_y = np.concatenate([
+        np.full_like(x_samples, YORIG),
+        y_samples,
+        np.full_like(x_samples, ymax),
+        y_samples[::-1],
+    ])
+
+    transformer = pyproj.Transformer.from_crs(
+        pyproj.CRS.from_user_input(projection),
+        pyproj.CRS.from_user_input(source_crs),
+        always_xy=True,
+    )
+    source_x, source_y = transformer.transform(boundary_x, boundary_y)
+    return min(source_x), min(source_y), max(source_x), max(source_y)
+
+
+def _cams_overlap_weights(lon, lat, source_crs, projection, grid_params):
+    """Build conservative source-cell to model-cell overlap weights."""
+    lon_edges = _coordinate_edges(lon, 'longitude')
+    lat_edges = _coordinate_edges(lat, 'latitude')
+    domain_bounds = _domain_bounds_in_source_crs(projection, grid_params, source_crs)
+
+    lon_cells = np.flatnonzero(
+        (lon_edges[:-1] < domain_bounds[2])
+        & (lon_edges[1:] > domain_bounds[0])
+    )
+    lat_cells = np.flatnonzero(
+        (lat_edges[:-1] < domain_bounds[3])
+        & (lat_edges[1:] > domain_bounds[1])
+    )
+    if lon_cells.size == 0 or lat_cells.size == 0:
+        raise ValueError('The CAMS grid does not overlap the model domain')
+
+    lon_slice = slice(int(lon_cells[0]), int(lon_cells[-1]) + 1)
+    lat_slice = slice(int(lat_cells[0]), int(lat_cells[-1]) + 1)
+    selected_lon_edges = lon_edges[lon_slice.start:lon_slice.stop + 1]
+    selected_lat_edges = lat_edges[lat_slice.start:lat_slice.stop + 1]
+
+    XORIG = grid_params['XORIG']
+    YORIG = grid_params['YORIG']
+    XCELL = grid_params['XCELL']
+    nj = grid_params['nj']
+    ni = grid_params['ni']
+    domain_polygon = shapely.geometry.box(
+        XORIG,
+        YORIG,
+        XORIG + nj * XCELL,
+        YORIG + ni * XCELL,
+        ccw=True,
+    )
+    transformer = pyproj.Transformer.from_crs(
+        pyproj.CRS.from_user_input(source_crs),
+        pyproj.CRS.from_user_input(projection),
+        always_xy=True,
+    )
+
+    source_indices = []
+    target_indices = []
+    weights = []
+    nlon = lon_slice.stop - lon_slice.start
+
+    for source_i in range(lat_slice.stop - lat_slice.start):
+        for source_j in range(nlon):
+            source_polygon = shapely.geometry.box(
+                selected_lon_edges[source_j],
+                selected_lat_edges[source_i],
+                selected_lon_edges[source_j + 1],
+                selected_lat_edges[source_i + 1],
+                ccw=True,
+            )
+            projected_polygon = shapely_transform(transformer.transform, source_polygon)
+            if not projected_polygon.intersects(domain_polygon):
+                continue
+
+            source_area = projected_polygon.area
+            if source_area <= 0:
+                continue
+
+            min_x, min_y, max_x, max_y = projected_polygon.bounds
+            jmin = max(int(np.floor((min_x - XORIG) / XCELL)), 0)
+            jmax = min(int(np.floor((max_x - XORIG) / XCELL)), nj - 1)
+            imin = max(int(np.floor((min_y - YORIG) / XCELL)), 0)
+            imax = min(int(np.floor((max_y - YORIG) / XCELL)), ni - 1)
+            source_index = source_i * nlon + source_j
+
+            for target_i in range(imin, imax + 1):
+                target_y = YORIG + target_i * XCELL
+                for target_j in range(jmin, jmax + 1):
+                    target_x = XORIG + target_j * XCELL
+                    target_polygon = shapely.geometry.box(
+                        target_x,
+                        target_y,
+                        target_x + XCELL,
+                        target_y + XCELL,
+                        ccw=True,
+                    )
+                    overlap_area = projected_polygon.intersection(target_polygon).area
+                    if overlap_area > 0:
+                        source_indices.append(source_index)
+                        target_indices.append(target_i * nj + target_j)
+                        weights.append(overlap_area / source_area)
+
+    if not weights:
+        raise ValueError('No CAMS source cells overlap the model grid cells')
+
+    return (
+        lat_slice,
+        lon_slice,
+        np.asarray(source_indices, dtype=np.int64),
+        np.asarray(target_indices, dtype=np.int64),
+        np.asarray(weights, dtype=float),
+    )
+
+
+def _cams_variable_data(variable, lat_name, lon_name, lat_slice, lon_slice):
+    """Read the single yearly time slice in latitude-longitude order."""
+    if variable.dimensions == ('time', lat_name, lon_name):
+        if variable.shape[0] != 1:
+            raise ValueError(
+                f"Variable {variable.name} has {variable.shape[0]} time steps; expected one yearly value"
+            )
+        data = variable[0, lat_slice, lon_slice]
+    elif variable.dimensions == (lat_name, lon_name):
+        data = variable[lat_slice, lon_slice]
+    else:
+        raise ValueError(
+            f"Variable {variable.name} has unsupported dimensions {variable.dimensions}"
+        )
+
+    data = np.asarray(np.ma.filled(data, 0.0), dtype=float)
+    data[~np.isfinite(data)] = 0.0
+    return data
+
+
+def _tonnes_per_year_factor(units):
+    """Return the multiplier from a yearly CAMS mass unit to tonnes/year."""
+    normalised_units = str(units).strip().lower().replace(' ', '')
+    if normalised_units in {'tg', 'tg/year', 'tgyr-1'}:
+        return 1.0e6
+    if normalised_units in {'tonne', 'tonnes', 'tonne/year', 'tonnes/year', 't/year'}:
+        return 1.0
+    if normalised_units in {'kg', 'kg/year', 'kgyr-1'}:
+        return 1.0e-3
+    if normalised_units in {'g', 'g/year', 'gyr-1'}:
+        return 1.0e-6
+    raise ValueError(f"Unsupported CAMS emission unit: {units}")
+
+
+def _apply_new_pollutants(pollutant_grids, equations):
+    """Apply the configured emPY pollutant equations to NumPy grids."""
+    if not equations:
+        return pollutant_grids
+
+    for equation in equations.split(','):
+        output_name, expression = equation.split('=', 1)
+        output_name = output_name.strip()
+        result = pd.eval(
+            expression.strip(),
+            local_dict=pollutant_grids,
+            engine='python',
+            parser='pandas',
+        )
+        result = np.asarray(result, dtype=float)
+        if result.ndim == 0:
+            reference_shape = next(iter(pollutant_grids.values())).shape
+            result = np.full(reference_shape, float(result))
+        pollutant_grids[output_name] = result
+        print(f'Equation {equation.strip()} was applied')
+    return pollutant_grids
+
+
+def validate_cams_netcdf_inventory(inventory):
+    """Validate CAMS files and metadata without reading emission arrays."""
+    input_file_function = inventory.get('input_file_function')
+    if not callable(input_file_function):
+        raise ValueError('CAMS_netCDF4 inventory requires a callable input_file_function')
+
+    input_pollutants = inventory.get('input_pollutants')
+    if not input_pollutants:
+        raise ValueError('CAMS_netCDF4 inventory requires input_pollutants')
+
+    sector_categories = inventory.get('emission_inventory')
+    if not sector_categories:
+        raise ValueError('CAMS_netCDF4 inventory requires emission_inventory')
+
+    lon_name = inventory.get('x', 'lon')
+    lat_name = inventory.get('y', 'lat')
+    reference_lon = None
+    reference_lat = None
+
+    for pollutant_name, file_pollutant in input_pollutants.items():
+        input_file = Path(input_file_function(file_pollutant))
+        if not input_file.is_file():
+            raise FileNotFoundError(f'Missing CAMS input file: {input_file}')
+
+        with Dataset(input_file) as dataset:
+            if lon_name not in dataset.variables or lat_name not in dataset.variables:
+                raise ValueError(
+                    f"Missing CAMS coordinates {lon_name!r}/{lat_name!r} in {input_file}"
+                )
+
+            lon = np.asarray(dataset.variables[lon_name][:], dtype=float)
+            lat = np.asarray(dataset.variables[lat_name][:], dtype=float)
+            _coordinate_edges(lon, 'longitude')
+            _coordinate_edges(lat, 'latitude')
+            if reference_lon is None:
+                reference_lon = lon
+                reference_lat = lat
+            else:
+                if lon.shape != reference_lon.shape or not np.allclose(lon, reference_lon):
+                    raise ValueError(f'Longitude coordinate differs in {input_file}')
+                if lat.shape != reference_lat.shape or not np.allclose(lat, reference_lat):
+                    raise ValueError(f'Latitude coordinate differs in {input_file}')
+
+            for sector in sector_categories:
+                matches = [
+                    variable_name for variable_name in dataset.variables
+                    if variable_name.startswith(f'{sector}_')
+                ]
+                if len(matches) != 1:
+                    raise ValueError(
+                        f"Expected one CAMS variable for sector {sector!r} in {input_file}; "
+                        f"found {matches}"
+                    )
+                variable = dataset.variables[matches[0]]
+                supported_dimensions = (
+                    variable.dimensions == (lat_name, lon_name)
+                    or (
+                        variable.dimensions == ('time', lat_name, lon_name)
+                        and variable.shape[0] == 1
+                    )
+                )
+                if not supported_dimensions:
+                    raise ValueError(
+                        f"Variable {variable.name} has unsupported dimensions "
+                        f"{variable.dimensions} and shape {variable.shape}"
+                    )
+                _tonnes_per_year_factor(
+                    getattr(variable, 'units', inventory.get('units', ''))
+                )
+
+    available_pollutants = set(input_pollutants)
+    for equation in inventory.get('new_pollutants', '').split(','):
+        if equation.strip():
+            if '=' not in equation:
+                raise ValueError(f'Invalid pollutant equation: {equation}')
+            available_pollutants.add(equation.split('=', 1)[0].strip())
+    missing_outputs = set(inventory['def_emis'].values()) - available_pollutants
+    if missing_outputs:
+        raise ValueError(
+            f'CAMS output pollutants are not read or calculated: {sorted(missing_outputs)}'
+        )
+
+    return reference_lon, reference_lat
+
+
+def cams_netcdf_to_grid(inventory, output_dir, name, projection, grid_params,
+                        mask_out=False, check_regrid=False):
+    """Conservatively regrid yearly CAMS-REG anthropogenic emissions.
+
+    CAMS values are totals per lon/lat source cell. Each value is distributed
+    to the model grid according to projected polygon-overlap area, matching the
+    conservative concept used by area_to_grid. The overlap map is built once
+    and reused for every pollutant and GNFR sector.
+    """
+    start_time = time.time()
+    output_path = Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    input_file_function = inventory['input_file_function']
+    input_pollutants = inventory['input_pollutants']
+    output_pollutants = list(inventory['def_emis'].values())
+    sector_categories = inventory['emission_inventory']
+    lon_name = inventory.get('x', 'lon')
+    lat_name = inventory.get('y', 'lat')
+    source_crs = pyproj.CRS.from_epsg(inventory.get('EPSG', 4326))
+    reference_lon, reference_lat = validate_cams_netcdf_inventory(inventory)
+
+    print('Building conservative CAMS-to-domain overlap weights', flush=True)
+    lat_slice, lon_slice, source_indices, target_indices, weights = _cams_overlap_weights(
+        reference_lon,
+        reference_lat,
+        source_crs,
+        projection,
+        grid_params,
+    )
+    intersecting_source_indices = np.unique(source_indices)
+    target_size = grid_params['ni'] * grid_params['nj']
+    output_shape = (grid_params['ni'], grid_params['nj'])
+    category_grids = {int(category): {} for category in set(sector_categories.values())}
+    source_totals = {int(category): {} for category in set(sector_categories.values())}
+
+    for pollutant_name, file_pollutant in input_pollutants.items():
+        input_file = Path(input_file_function(file_pollutant))
+        print(f'Reading CAMS pollutant {pollutant_name} from {input_file}', flush=True)
+        with Dataset(input_file) as dataset:
+            lon = np.asarray(dataset.variables[lon_name][:], dtype=float)
+            lat = np.asarray(dataset.variables[lat_name][:], dtype=float)
+            if lon.shape != reference_lon.shape or not np.allclose(lon, reference_lon):
+                raise ValueError(f'Longitude coordinate differs in {input_file}')
+            if lat.shape != reference_lat.shape or not np.allclose(lat, reference_lat):
+                raise ValueError(f'Latitude coordinate differs in {input_file}')
+
+            for sector, category in sector_categories.items():
+                matches = [
+                    variable_name for variable_name in dataset.variables
+                    if variable_name.startswith(f'{sector}_')
+                ]
+                if len(matches) != 1:
+                    raise ValueError(
+                        f"Expected one CAMS variable for sector {sector!r} in {input_file}; "
+                        f"found {matches}"
+                    )
+
+                variable = dataset.variables[matches[0]]
+                factor = _tonnes_per_year_factor(
+                    getattr(variable, 'units', inventory.get('units', ''))
+                )
+                source_values = _cams_variable_data(
+                    variable,
+                    lat_name,
+                    lon_name,
+                    lat_slice,
+                    lon_slice,
+                ).reshape(-1)
+                if source_values.size <= int(source_indices.max()):
+                    raise ValueError(f'Unexpected CAMS data shape for variable {variable.name}')
+
+                gridded_values = np.bincount(
+                    target_indices,
+                    weights=source_values[source_indices] * weights * factor,
+                    minlength=target_size,
+                ).reshape(output_shape)
+                category = int(category)
+                if pollutant_name in category_grids[category]:
+                    category_grids[category][pollutant_name] += gridded_values
+                else:
+                    category_grids[category][pollutant_name] = gridded_values
+
+                source_total = source_values[intersecting_source_indices].sum() * factor
+                source_totals[category][pollutant_name] = (
+                    source_totals[category].get(pollutant_name, 0.0) + source_total
+                )
+
+    mask = None
+    if mask_out is not False:
+        mask = np.load(mask_out)
+        if mask.shape != output_shape:
+            raise ValueError(
+                f'CAMS mask has shape {mask.shape}; expected {output_shape}'
+            )
+
+    saved_outputs = []
+    for category, pollutant_grids in category_grids.items():
+        pollutant_grids = _apply_new_pollutants(
+            pollutant_grids,
+            inventory.get('new_pollutants'),
+        )
+        for pollutant_name in output_pollutants:
+            if pollutant_name not in pollutant_grids:
+                raise ValueError(
+                    f"Output pollutant {pollutant_name!r} was not read or calculated"
+                )
+            output_grid = pollutant_grids[pollutant_name]
+            if mask is not None:
+                output_grid = output_grid * mask
+            if np.any(output_grid != 0):
+                output_file = output_path / f'{category}-{pollutant_name}-{name}'
+                np.save(output_file, output_grid)
+                saved_outputs.append(str(output_file) + '.npy')
+
+    if check_regrid:
+        print(f'################# CHECKING regriding of {name} inventory')
+        print('Input totals below include complete CAMS cells intersecting the domain;')
+        print('grid totals exclude the fractions of boundary cells outside the domain.')
+        for category in sorted(category_grids):
+            for pollutant_name in input_pollutants:
+                input_total = source_totals[category].get(pollutant_name, 0.0)
+                output_total = category_grids[category][pollutant_name].sum()
+                difference = output_total - input_total
+                percent = difference / input_total * 100.0 if input_total else 0.0
+                print(
+                    f'cat {category}, pollutant {pollutant_name}, '
+                    f'difference {difference:.6f} t/year ({percent:.3f}%)'
+                )
+
+    print(
+        f'Data for {name} are regrided in {time.time() - start_time:.3f} seconds; '
+        f'{len(saved_outputs)} arrays were created'
+    )
+    return saved_outputs
 
 
 

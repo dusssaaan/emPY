@@ -80,10 +80,16 @@ start_time_of_whole_program = time.time()
 missing_inputs = []
 for name in list_inv:
     inventory = dic_inv[name]
-    for input_key in ("input_file", "shape_file"):
-        input_file = inventory.get(input_key)
-        if input_file and not Path(input_file).is_file():
-            missing_inputs.append(input_file)
+    if inventory.get("type") == "CAMS_netCDF4":
+        try:
+            area_to_domain.validate_cams_netcdf_inventory(inventory)
+        except (KeyError, OSError, RuntimeError, ValueError) as error:
+            sys.exit(f"Invalid CAMS inventory {name}: {error}")
+    else:
+        for input_key in ("input_file", "shape_file"):
+            input_file = inventory.get(input_key)
+            if input_file and not Path(input_file).is_file():
+                missing_inputs.append(input_file)
 if missing_inputs:
     sys.exit("Missing input files: " + ", ".join(missing_inputs))
 
@@ -118,6 +124,24 @@ for name in list_inv:
 
     au=dic_inv[name]
     
+    if (
+        au['source_type'] in ('A', 'L')
+        and au['type'] == 'CAMS_netCDF4'
+    ):
+        if 'mask_out' in au:
+            mask_out = mask_area
+        else:
+            mask_out = False
+        area_to_domain.cams_netcdf_to_grid(
+            au,
+            output_dir,
+            name,
+            projection,
+            grid_params,
+            mask_out,
+            check_regrid,
+        )
+        continue
     
     if 'new_pollutants' in au.keys():
         new={ x.split('=')[0].strip(): x.split('=')[0].strip() for x in au['new_pollutants'].split(',') }
