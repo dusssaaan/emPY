@@ -80,7 +80,7 @@ start_time_of_whole_program = time.time()
 missing_inputs = []
 for name in list_inv:
     inventory = dic_inv[name]
-    if inventory.get("type") == "CAMS_netCDF4":
+    if inventory.get("type") in ("CAMS_netCDF4", "CAMS_netCDF4_A+P"):
         try:
             area_to_domain.validate_cams_netcdf_inventory(inventory)
         except (KeyError, OSError, RuntimeError, ValueError) as error:
@@ -123,10 +123,16 @@ for name in list_inv:
        
 
     au=dic_inv[name]
-    
+
+    if 'new_pollutants' in au.keys():
+        new={ x.split('=')[0].strip(): x.split('=')[0].strip() for x in au['new_pollutants'].split(',') }
+        au['def_emis']={**au['def_emis'],**new}
+
+    def_emis=au['def_emis']
+
     if (
         au['source_type'] in ('A', 'L')
-        and au['type'] == 'CAMS_netCDF4'
+        and au['type'] in ('CAMS_netCDF4', 'CAMS_netCDF4_A+P')
     ):
         if 'mask_out' in au:
             mask_out = mask_area
@@ -142,12 +148,7 @@ for name in list_inv:
             check_regrid,
         )
         continue
-    
-    if 'new_pollutants' in au.keys():
-        new={ x.split('=')[0].strip(): x.split('=')[0].strip() for x in au['new_pollutants'].split(',') }
-        au['def_emis']={**au['def_emis'],**new}
-        
-    def_emis=au['def_emis']
+
     #area sources  
     if au['source_type'] == 'A' or au['source_type'] == 'L':
         

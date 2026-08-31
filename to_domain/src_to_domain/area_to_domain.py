@@ -22,6 +22,7 @@ import pyproj
 import shapely
 import time
 import os
+import re
 from netCDF4 import Dataset
 from pathlib import Path
 from shapely.ops import transform as shapely_transform
@@ -235,15 +236,36 @@ def _apply_new_pollutants(pollutant_grids, equations):
     return pollutant_grids
 
 
+def _cams_input_pollutants(inventory):
+    """Return CAMS source-file names mapped to emPY pollutant names."""
+    def_emis = inventory.get('def_emis')
+    if not def_emis:
+        raise ValueError('CAMS_netCDF4 inventory requires def_emis')
+
+    calculated_pollutants = set()
+    for equation in inventory.get('new_pollutants', '').split(','):
+        if equation.strip():
+            if '=' not in equation:
+                raise ValueError(f'Invalid pollutant equation: {equation}')
+            calculated_pollutants.add(equation.split('=', 1)[0].strip())
+
+    input_pollutants = {
+        source_name: pollutant_name
+        for source_name, pollutant_name in def_emis.items()
+        if source_name not in calculated_pollutants
+    }
+    if not input_pollutants:
+        raise ValueError('CAMS_netCDF4 inventory requires input pollutants in def_emis')
+    return input_pollutants, calculated_pollutants
+
+
 def validate_cams_netcdf_inventory(inventory):
     """Validate CAMS files and metadata without reading emission arrays."""
     input_file_function = inventory.get('input_file_function')
     if not callable(input_file_function):
         raise ValueError('CAMS_netCDF4 inventory requires a callable input_file_function')
 
-    input_pollutants = inventory.get('input_pollutants')
-    if not input_pollutants:
-        raise ValueError('CAMS_netCDF4 inventory requires input_pollutants')
+    input_pollutants, calculated_pollutants = _cams_input_pollutants(inventory)
 
     sector_categories = inventory.get('emission_inventory')
     if not sector_categories:
@@ -254,7 +276,7 @@ def validate_cams_netcdf_inventory(inventory):
     reference_lon = None
     reference_lat = None
 
-    for pollutant_name, file_pollutant in input_pollutants.items():
+    for file_pollutant, pollutant_name in input_pollutants.items():
         input_file = Path(input_file_function(file_pollutant))
         if not input_file.is_file():
             raise FileNotFoundError(f'Missing CAMS input file: {input_file}')
@@ -305,19 +327,171 @@ def validate_cams_netcdf_inventory(inventory):
                     getattr(variable, 'units', inventory.get('units', ''))
                 )
 
-    available_pollutants = set(input_pollutants)
-    for equation in inventory.get('new_pollutants', '').split(','):
-        if equation.strip():
-            if '=' not in equation:
-                raise ValueError(f'Invalid pollutant equation: {equation}')
-            available_pollutants.add(equation.split('=', 1)[0].strip())
+    available_pollutants = set(input_pollutants.values()) | calculated_pollutants
     missing_outputs = set(inventory['def_emis'].values()) - available_pollutants
     if missing_outputs:
         raise ValueError(
             f'CAMS output pollutants are not read or calculated: {sorted(missing_outputs)}'
         )
 
+    if inventory.get('type') == 'CAMS_netCDF4_A+P':
+        _cams_vertical_multiplication_matrix(inventory)
+
     return reference_lon, reference_lat
+
+
+def _height_band_bounds(column_name):
+    """Parse a height-band label such as 0 - 20 into numeric bounds."""
+    match = re.fullmatch(
+        r'\s*([0-9]+(?:\.[0-9]+)?)\s*-\s*([0-9]+(?:\.[0-9]+)?)\s*',
+        str(column_name),
+    )
+    if match is None:
+        raise ValueError(
+            f"Invalid emission-height column {column_name!r}; expected e.g. '0 - 20'"
+        )
+    lower, upper = (float(value) for value in match.groups())
+    if upper <= lower:
+        raise ValueError(
+            f'Emission-height interval {column_name!r} must have positive width'
+        )
+    return lower, upper
+
+
+def _height_label(height):
+    """Format a model-layer top height as a stable CSV column label."""
+    height = float(height)
+    return str(int(height)) if height.is_integer() else f'{height:g}'
+
+
+def _cams_vertical_multiplication_matrix(inventory):
+    """Allocate CAMS effective-height bands to configured model layers.
+
+    Emissions are assumed to be uniformly distributed within each CAMS height
+    band. Therefore, a model layer receives the CAMS band fraction multiplied
+    by the fraction of that height band overlapping the model layer.
+    """
+    distribution_file = inventory.get('em_height_distr_table')
+    if not distribution_file:
+        raise ValueError(
+            'CAMS_netCDF4_A+P inventory requires em_height_distr_table'
+        )
+    distribution_path = Path(distribution_file)
+    if not distribution_path.is_file():
+        raise FileNotFoundError(
+            f'Missing CAMS emission-height distribution table: {distribution_path}'
+        )
+
+    cells_top_heights = np.asarray(inventory.get('cells_top_heights', []), dtype=float)
+    if cells_top_heights.ndim != 1 or cells_top_heights.size == 0:
+        raise ValueError(
+            'CAMS_netCDF4_A+P inventory requires a non-empty cells_top_heights list'
+        )
+    if not np.all(np.isfinite(cells_top_heights)):
+        raise ValueError('cells_top_heights must contain only finite values')
+    if cells_top_heights[0] <= 0 or np.any(np.diff(cells_top_heights) <= 0):
+        raise ValueError('cells_top_heights must be positive and strictly increasing')
+
+    distribution = pd.read_csv(distribution_path)
+    distribution.columns = [str(column).strip() for column in distribution.columns]
+    if 'cat_internal' not in distribution.columns:
+        raise ValueError(
+            f'CAMS height table {distribution_path} requires a cat_internal column'
+        )
+    if distribution['cat_internal'].duplicated().any():
+        duplicates = distribution.loc[
+            distribution['cat_internal'].duplicated(keep=False), 'cat_internal'
+        ].tolist()
+        raise ValueError(
+            f'CAMS height table contains duplicate cat_internal values: {duplicates}'
+        )
+
+    metadata_columns = {'cat_internal', 'name'}
+    height_columns = [
+        column for column in distribution.columns if column not in metadata_columns
+    ]
+    if not height_columns:
+        raise ValueError(f'CAMS height table {distribution_path} has no height bands')
+
+    height_bands = [(_height_band_bounds(column), column) for column in height_columns]
+    height_bands.sort(key=lambda item: item[0][0])
+    if not np.isclose(height_bands[0][0][0], 0.0):
+        raise ValueError('The first CAMS emission-height band must start at 0 m')
+    for previous, current in zip(height_bands[:-1], height_bands[1:]):
+        if not np.isclose(previous[0][1], current[0][0]):
+            raise ValueError(
+                'CAMS emission-height bands must be contiguous; '
+                f'{previous[1]!r} is followed by {current[1]!r}'
+            )
+    if cells_top_heights[-1] < height_bands[-1][0][1]:
+        raise ValueError(
+            f'Top model height {cells_top_heights[-1]:g} m does not cover the '
+            f'highest CAMS emission band ending at {height_bands[-1][0][1]:g} m'
+        )
+
+    try:
+        distribution['cat_internal'] = pd.to_numeric(
+            distribution['cat_internal'], errors='raise'
+        ).astype(int)
+        for _, column in height_bands:
+            distribution[column] = pd.to_numeric(distribution[column], errors='raise')
+    except (TypeError, ValueError) as error:
+        raise ValueError(
+            f'CAMS height table {distribution_path} contains non-numeric values'
+        ) from error
+    distribution = distribution.set_index('cat_internal', verify_integrity=True)
+
+    categories = list(dict.fromkeys(
+        int(category) for category in inventory['emission_inventory'].values()
+    ))
+    missing_categories = sorted(set(categories) - set(distribution.index))
+    if missing_categories:
+        raise ValueError(
+            f'CAMS height table is missing categories: {missing_categories}'
+        )
+
+    profile_values = distribution.loc[
+        categories, [column for _, column in height_bands]
+    ].to_numpy(dtype=float)
+    if not np.all(np.isfinite(profile_values)):
+        raise ValueError('CAMS emission-height fractions must be finite')
+    if np.any(profile_values < 0):
+        raise ValueError('CAMS emission-height fractions must be non-negative')
+    profile_sums = profile_values.sum(axis=1)
+    if not np.allclose(profile_sums, 1.0, rtol=0.0, atol=1e-6):
+        invalid = {
+            category: profile_sum
+            for category, profile_sum in zip(categories, profile_sums)
+            if not np.isclose(profile_sum, 1.0, rtol=0.0, atol=1e-6)
+        }
+        raise ValueError(
+            f'CAMS emission-height fractions must sum to 1 by category: {invalid}'
+        )
+
+    layer_bottoms = np.concatenate(([0.0], cells_top_heights[:-1]))
+    matrix_values = np.zeros((len(categories), len(cells_top_heights)), dtype=float)
+    for band_index, ((band_bottom, band_top), _) in enumerate(height_bands):
+        band_width = band_top - band_bottom
+        overlaps = np.maximum(
+            0.0,
+            np.minimum(cells_top_heights, band_top)
+            - np.maximum(layer_bottoms, band_bottom),
+        )
+        matrix_values += profile_values[:, band_index, np.newaxis] * (
+            overlaps[np.newaxis, :] / band_width
+        )
+
+    matrix_sums = matrix_values.sum(axis=1)
+    if not np.allclose(matrix_sums, 1.0, rtol=0.0, atol=1e-10):
+        raise RuntimeError(
+            'CAMS vertical multiplication matrix does not conserve category totals'
+        )
+
+    return pd.DataFrame(
+        matrix_values,
+        index=pd.Index(categories, name='cat_internal'),
+        columns=[_height_label(height) for height in cells_top_heights],
+    )
 
 
 def cams_netcdf_to_grid(inventory, output_dir, name, projection, grid_params,
@@ -334,13 +508,20 @@ def cams_netcdf_to_grid(inventory, output_dir, name, projection, grid_params,
     output_path.mkdir(parents=True, exist_ok=True)
 
     input_file_function = inventory['input_file_function']
-    input_pollutants = inventory['input_pollutants']
-    output_pollutants = list(inventory['def_emis'].values())
+    input_pollutants, _ = _cams_input_pollutants(inventory)
+    output_pollutants = list(dict.fromkeys(inventory['def_emis'].values()))
     sector_categories = inventory['emission_inventory']
     lon_name = inventory.get('x', 'lon')
     lat_name = inventory.get('y', 'lat')
     source_crs = pyproj.CRS.from_epsg(inventory.get('EPSG', 4326))
     reference_lon, reference_lat = validate_cams_netcdf_inventory(inventory)
+
+    vertical_matrix = None
+    if inventory.get('type') == 'CAMS_netCDF4_A+P':
+        vertical_matrix = _cams_vertical_multiplication_matrix(inventory)
+        matrix_file = output_path / 'multiple_matrix.csv'
+        vertical_matrix.to_csv(matrix_file, float_format='%.12g')
+        print(f'CAMS vertical multiplication matrix saved to {matrix_file}', flush=True)
 
     print('Building conservative CAMS-to-domain overlap weights', flush=True)
     lat_slice, lon_slice, source_indices, target_indices, weights = _cams_overlap_weights(
@@ -356,7 +537,7 @@ def cams_netcdf_to_grid(inventory, output_dir, name, projection, grid_params,
     category_grids = {int(category): {} for category in set(sector_categories.values())}
     source_totals = {int(category): {} for category in set(sector_categories.values())}
 
-    for pollutant_name, file_pollutant in input_pollutants.items():
+    for file_pollutant, pollutant_name in input_pollutants.items():
         input_file = Path(input_file_function(file_pollutant))
         print(f'Reading CAMS pollutant {pollutant_name} from {input_file}', flush=True)
         with Dataset(input_file) as dataset:
@@ -430,6 +611,9 @@ def cams_netcdf_to_grid(inventory, output_dir, name, projection, grid_params,
             output_grid = pollutant_grids[pollutant_name]
             if mask is not None:
                 output_grid = output_grid * mask
+            if vertical_matrix is not None:
+                layer_factors = vertical_matrix.loc[category].to_numpy(dtype=float)
+                output_grid = layer_factors[:, np.newaxis, np.newaxis] * output_grid
             if np.any(output_grid != 0):
                 output_file = output_path / f'{category}-{pollutant_name}-{name}'
                 np.save(output_file, output_grid)
@@ -440,7 +624,7 @@ def cams_netcdf_to_grid(inventory, output_dir, name, projection, grid_params,
         print('Input totals below include complete CAMS cells intersecting the domain;')
         print('grid totals exclude the fractions of boundary cells outside the domain.')
         for category in sorted(category_grids):
-            for pollutant_name in input_pollutants:
+            for pollutant_name in input_pollutants.values():
                 input_total = source_totals[category].get(pollutant_name, 0.0)
                 output_total = category_grids[category][pollutant_name].sum()
                 difference = output_total - input_total
