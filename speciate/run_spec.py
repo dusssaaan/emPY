@@ -198,7 +198,8 @@ if len(list_inv)>0:
     mapper={}
     for name in list_inv:
         print(f"inventory {name} will be specied" )
-        for file in os.listdir(f'{input_dir}/{name}'):
+        files = [x for x in os.listdir( f'{input_dir}/{name}') if x.endswith('.npy') ]
+        for file in files:
             
             cat_poll_old=file.split( "-" )
             s=f'{cat_poll_old[0]}-{cat_poll_old[1]}'
@@ -231,21 +232,44 @@ if len(list_inv)>0:
     # making set of unique defined cat_internal-pollutant_new_name strings
     cat_pol_new_unique=set([item for sublist in list(map(lambda x: list(mapper[x].keys()), mapper)) for item in sublist])
     
-    #making empty arrays with size ni, nj in dictionary with keys unique_cat_em
+    
+    #### check if input files contain some 3D fields
+    array_3d_flag = False
+    array_shape = (grid_params['ni'], grid_params['nj'])
+    for name in list_inv:
+        files = [ x for x in os.listdir( f'{input_dir}/{name}') if x.endswith('.npy') ]
+        
+        for file in files:        
+            auxilary_array=np.load(f'{input_dir}/{name}/{file}')   
+            
+            if auxilary_array.ndim == 3:
+                array_3d_flag = True
+                array_shape = auxilary_array.shape
+                print("3D emission arrays involved")
+                break
+            
+        if array_3d_flag: break     
+          
+    
+    #making empty arrays in dictionary with keys unique_cat_em
     dic_pol={}
     for _ in cat_pol_new_unique:
-        dic_pol[_]=np.zeros([grid_params['ni'],grid_params['nj']])
+        dic_pol[_]=np.zeros(array_shape)
     
     check_list=[]
     # making speciation#########################    
     for name in list_inv:
-        for file in os.listdir(f'{input_dir}/{name}'):          
+        files = [x for x in os.listdir( f'{input_dir}/{name}') if x.endswith('.npy') ]
+        for file in files:        
             s=f"{file.split( '-' )[0]}-{file.split( '-' )[1]}"
             if s in mapper:
                 auxilary_array=np.load(f'{input_dir}/{name}/{file}')
                 for i in mapper[s]:
                     
-                    dic_pol[i]+= auxilary_array*mapper[s][i]
+                    if array_3d_flag == True and len(auxilary_array.shape) == 2 :
+                       dic_pol[i][0,:,:]+= auxilary_array*mapper[s][i]    
+                    else:        
+                       dic_pol[i]+= auxilary_array*mapper[s][i]
                     
                     #print(i.split('-')+'-' + '0' if len(mapper[s])==1 else '1'  + '-'+ file)
                     check_list.append(i.split('-')[1]+'|' + ('0' if len(mapper[s])==1 else '1')  + '|'+ file +'|'+str(mapper[s][i]) )
