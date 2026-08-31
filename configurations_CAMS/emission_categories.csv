@@ -32,3 +32,20 @@ cat_internal,name,speciation_profile,time_profile
 1100,SNAP 10-AGRICULTURE,10,10
 2100,sk agri,10,10
 1110,SNAP 11-other unorganised sources,11,11
+501, A_PublicPower, 1, A
+502, B_Industry, 4, B
+503, C_OtherStationaryComb, 2, C
+504, D_Fugitives, 5, D
+505, E_Solvents, 6, E
+506, F_RoadTransport, 7, F
+507, G_Shipping, 8, G
+508, H_Aviation, 8, H
+509, I_OffRoad, 8, I
+510, J_Waste, 9, J
+511, K_AgriLivestock, 10, K
+512, L_AgriOther,10, L
+
+
+
+
+

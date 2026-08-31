@@ -49,6 +49,8 @@ def emPY_config( datum= "01-01-2010", forecast = "00", start = 0 ):
     # import inventory inputs
     from . import inventory_input
     
+    config_path = "/data/oko/dusan/emPY_v2/configurations_CAMS/" 
+    
     # import dictionary from inventory input
     dic_inv=inventory_input.d
     
@@ -56,7 +58,7 @@ def emPY_config( datum= "01-01-2010", forecast = "00", start = 0 ):
     #uncoment if you want all  
     #list_inv=dic_inv.keys()
     # or take just specific ones in list
-    list_inv=['CAMS_v8.1_2022_A']
+    list_inv=['CAMS_v8.1_2022']
     #define outpu directory of the to domain
     to_domain_output_directory = '/data/oko/dusan/emPY_v2/data/cmaq_CAMS/outputs-to_domain-CAMS' #/data/users/oko001/cmaq_oper_data/emis_files/outputs-to_domain-oper_C0'
     
@@ -102,12 +104,12 @@ def emPY_config( datum= "01-01-2010", forecast = "00", start = 0 ):
     #set input directory
     speciate_input_dir= to_domain_output_directory
     # set the output directory
-    speciate_output_dir='/data/oko/dusan/emPY_v2/data/cmaq_oper_data/outputs-speciation-oper_C0' #'/data/users/oko001/cmaq_oper_data/emis_files/outputs-speciation-oper_C0'
+    speciate_output_dir='/data/oko/dusan/emPY_v2/data/cmaq_CAMS/outputs-speciation-CAMS' #'/data/users/oko001/cmaq_oper_data/emis_files/outputs-speciation-oper_C0'
     # set the aero spec file
-    spec_file='/users/oko001/cmaq_oper_scripts/emPY_oper/case_run/spec_file.csv'
+    spec_file= config_path + 'spec_file.csv'
     
     #emission category file
-    em_cat_file='/users/oko001/cmaq_oper_scripts/emPY_oper/case_run/emission_categories.csv'
+    em_cat_file= config_path + 'emission_categories.csv'
     
     #list inventory for area sources which you want if other than to domain make specific list
     #list_inv_area_spec=['CDV_2019_new']   #'pol_point','pol_v1'
@@ -121,7 +123,7 @@ def emPY_config( datum= "01-01-2010", forecast = "00", start = 0 ):
     #set input directory
     time_variate_input_dir= speciate_output_dir #/data/dusan/emPY/data/outputs-speciation/  #speciate_output_dir'/data/dusan/emPY/data/outputs-speciation-2019_CDV_faza2'
     # set the output directory
-    time_variate_output_dir='/data/oko/dusan/emPY_v2/data/cmaq_oper_data/outputs-time_variate-oper_C0' #commented for oper script
+    time_variate_output_dir='/data/oko/dusan/emPY_v2/data/cmaq_CAMS/outputs-time_variate-CAMS' #commented for oper script
     #name of output files in form out_file_name-datum
     out_grid_file_name=f'EM_oper-{datum_str}_{forecast}_for_{start}+{end}.nc' 
     out_stack_file_name=f'EM_oper_STACK-{datum_str}_{forecast}_for_{start}+{end}.nc' 
@@ -129,10 +131,10 @@ def emPY_config( datum= "01-01-2010", forecast = "00", start = 0 ):
     #define main time ZONE of domain names must be recognized by library pytz
     T_ZONE='Europe/Prague'
     #time variate _mapping files 
-    tv_mapping='/users/oko001/cmaq_oper_scripts/emPY_oper/case_run/tv_map_em.csv'
-    tv_values='/users/oko001/cmaq_oper_scripts/emPY_oper/case_run/tv_values.csv'
+    tv_mapping=config_path + 'tv_map_em.csv'
+    tv_values=config_path + 'tv_values.csv'
     #time variate _mapping files
-    tv_series='/users/oko001/cmaq_oper_scripts/emPY_oper/case_run/tv_series.csv'
+    tv_series=config_path + 'tv_series.csv'
     
     # dic with time arrays, provide empty dic_array if no time_matrix is required
     tf_path = f'/data/oko/products/emfac/{datum.year}/{datum.month:02d}/{datum_str}_{forecast}'
