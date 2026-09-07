@@ -128,7 +128,12 @@ for name in list_inv:
         new={ x.split('=')[0].strip(): x.split('=')[0].strip() for x in au['new_pollutants'].split(',') }
         au['def_emis']={**au['def_emis'],**new}
 
-    def_emis=au['def_emis']
+    def_emis=area_to_domain.output_def_emis(au)
+    if au.get('not_to_output'):
+        print(
+            f"Pollutants used only as intermediate values and not written: "
+            f"{sorted(set(au['not_to_output']))}"
+        )
 
     if (
         au['source_type'] in ('A', 'L')

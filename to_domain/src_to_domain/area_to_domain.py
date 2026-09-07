@@ -236,6 +236,38 @@ def _apply_new_pollutants(pollutant_grids, equations):
     return pollutant_grids
 
 
+def output_def_emis(inventory):
+    """Return def_emis without pollutants configured only for intermediate use."""
+    def_emis = inventory.get('def_emis')
+    if not def_emis:
+        raise ValueError('Inventory requires def_emis')
+
+    excluded = inventory.get('not_to_output', [])
+    if isinstance(excluded, str) or not isinstance(excluded, (list, tuple, set)):
+        raise ValueError('not_to_output must be a list, tuple, or set of pollutant names')
+    excluded = set(excluded)
+    if any(not isinstance(name, str) or not name.strip() for name in excluded):
+        raise ValueError('not_to_output must contain non-empty pollutant names')
+
+    calculated_pollutants = set()
+    for equation in inventory.get('new_pollutants', '').split(','):
+        if equation.strip() and '=' in equation:
+            calculated_pollutants.add(equation.split('=', 1)[0].strip())
+    available = set(def_emis.values()) | calculated_pollutants
+    unknown = sorted(excluded - available)
+    if unknown:
+        raise ValueError(
+            f'not_to_output contains unknown pollutants: {unknown}; '
+            f'available pollutants: {sorted(available)}'
+        )
+
+    return {
+        source_name: pollutant_name
+        for source_name, pollutant_name in def_emis.items()
+        if pollutant_name not in excluded
+    }
+
+
 def _cams_input_pollutants(inventory):
     """Return CAMS source-file names mapped to emPY pollutant names."""
     def_emis = inventory.get('def_emis')
@@ -266,6 +298,7 @@ def validate_cams_netcdf_inventory(inventory):
         raise ValueError('CAMS_netCDF4 inventory requires a callable input_file_function')
 
     input_pollutants, calculated_pollutants = _cams_input_pollutants(inventory)
+    output_def_emis(inventory)
 
     sector_categories = inventory.get('emission_inventory')
     if not sector_categories:
@@ -509,7 +542,7 @@ def cams_netcdf_to_grid(inventory, output_dir, name, projection, grid_params,
 
     input_file_function = inventory['input_file_function']
     input_pollutants, _ = _cams_input_pollutants(inventory)
-    output_pollutants = list(dict.fromkeys(inventory['def_emis'].values()))
+    output_pollutants = list(dict.fromkeys(output_def_emis(inventory).values()))
     sector_categories = inventory['emission_inventory']
     lon_name = inventory.get('x', 'lon')
     lat_name = inventory.get('y', 'lat')
