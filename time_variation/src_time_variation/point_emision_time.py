@@ -24,15 +24,21 @@ def point_time_arrays(dic_time_map, em_cat_file,points,dim,dic_time_matrix,var_n
     list_time_categories_used= [dic_time_map[x] for x in points['cat_internal'].unique() ]
     print(f"These are speciated as following time profiles { list_time_categories_used}")
                    
+    # scale only the emission columns (never cat_internal) and keep them float:
+    # pandas>=2 refuses to write float factors into int64 columns (e.g. all-zero species)
+    emis_cols=[c for c in points.columns if c != 'cat_internal']
+    points=points.copy()
+    points[emis_cols]=points[emis_cols].astype(float)
+
     dic_time={}
     for i in range(0,dim):
         dic_time[i]=copy.deepcopy(points)
-    
+
         for cat in list_time_categories_used:
-            
+
             profile_time_as_cat=list(em_cat_file[em_cat_file.time_profile ==cat]['cat_internal'].unique())
-                                  
-            dic_time[i].loc[(dic_time[i].cat_internal.isin(profile_time_as_cat))]*= dic_time_matrix[cat][i]
+
+            dic_time[i].loc[(dic_time[i].cat_internal.isin(profile_time_as_cat)), emis_cols]*= dic_time_matrix[cat][i]
     
     dic_species={}
      

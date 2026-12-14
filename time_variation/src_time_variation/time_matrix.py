@@ -27,12 +27,12 @@ def time_matrix(time_zone, tv_values, tv_mapping, tv_series, em_cat_file,datum,d
         for t_step in range(0,dim):
             
                        
-              coef_m=float(tv_values[((tv_values['tv_id']==tv['mounth_factor'])&(tv_values['period']==local_datum.month))]['tv_factor']) 
+              coef_m=float(tv_values[((tv_values['tv_id']==tv['mounth_factor'])&(tv_values['period']==local_datum.month))]['tv_factor'].iloc[0]) 
               weekday=local_datum.weekday()+1
                                   
-              coef_weekday=float(tv_values[((tv_values['tv_id']==tv['day_factor'])&(tv_values['period']== weekday ))]['tv_factor'])
+              coef_weekday=float(tv_values[((tv_values['tv_id']==tv['day_factor'])&(tv_values['period']== weekday ))]['tv_factor'].iloc[0])
               
-              coef_hour=float(tv_values[((tv_values['tv_id']==tv['hour_factor'])&(tv_values['period']== local_datum.hour ))]['tv_factor'])
+              coef_hour=float(tv_values[((tv_values['tv_id']==tv['hour_factor'])&(tv_values['period']== local_datum.hour ))]['tv_factor'].iloc[0])
               
               #print(local_datum.hour)
                                    
@@ -64,7 +64,7 @@ def time_matrix(time_zone, tv_values, tv_mapping, tv_series, em_cat_file,datum,d
                      
                   else:  
                     
-                     coef=float(tv_series_select[tv_series_select['time_utc']==local_datum.isoformat().replace('T',' ')]['tv_factor'])
+                     coef=float(tv_series_select[tv_series_select['time_utc']==local_datum.isoformat().replace('T',' ')]['tv_factor'].iloc[0])
                   
                   dic_time_matrix[category].append(coef)
                   

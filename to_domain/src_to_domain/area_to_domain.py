@@ -704,21 +704,25 @@ def area_to_grid(emis_file, shape_file, output_dir, name, def_emis, projection, 
             de='{0}_{1}'.format(de,sn)
             dic_out[de]=np.zeros([ni,nj])
      
+    # IJ -> geometry lookup (first polygon per IJ, as sec.index[0] before); a dict instead
+    # of filtering shape_file for every row (O(N^2), hours for the 1.6 M-row pol_v1)
+    geom_by_ij={}
+    for ij_key, geom in zip(shape_file['IJ'], shape_file['geometry']):
+        geom_by_ij.setdefault(int(ij_key), geom)
+
     for sn in emis_file['cat_internal'].unique():
-        
+
         print('Processing cat: {}'.format(sn))
-             
+
         emis_que=emis_file[(emis_file['cat_internal']==sn)]
-        
-             
+
+
         for index, em in emis_que.iterrows():
-                
-                
+
+
             ij=int(em['IJ'])
-                    
-            sec=shape_file[shape_file['IJ']==ij]
-                   
-            pol2=sec['geometry'][sec.index[0]]
+
+            pol2=geom_by_ij[ij]
             
             a=pol2.bounds
             

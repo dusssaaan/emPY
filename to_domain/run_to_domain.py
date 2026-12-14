@@ -137,7 +137,7 @@ for name in list_inv:
 
     if (
         au['source_type'] in ('A', 'L')
-        and au['type'] in ('CAMS_netCDF4', 'CAMS_netCDF4_A+P')
+        and au.get('type') in ('CAMS_netCDF4', 'CAMS_netCDF4_A+P')
     ):
         if 'mask_out' in au:
             mask_out = mask_area
@@ -180,12 +180,13 @@ for name in list_inv:
            emis_file['IJ']=10000+(emis_file['x']-min_x)/au['grid_dx']*10000+(emis_file['y']-min_y)/au['grid_dy']           
            emis_file['IJ']=emis_file['IJ'].apply(int)   
                      
-           shape_file=gpd.GeoDataFrame()
-           shape_file['IJ']=emis_file['IJ']
-           shape_file['geometry'] = list(zip(emis_file['x']-au['grid_dx']/2.0, emis_file['y']-au['grid_dy']/2.0,emis_file['x']+au['grid_dx']/2.0,emis_file['y']+au['grid_dy']/2.0))
-           shape_file=shape_file.drop_duplicates()      
-           shape_file['geometry'] = shape_file['geometry'].apply(lambda x: shapely.geometry.box(*x,ccw=True) )
-           shape_file.crs = "+init=epsg:{0}".format(au['EPSG'])
+           # one box polygon per unique source cell (geopandas>=1 / pandas>=2 compatible)
+           cells=emis_file[['IJ','x','y']].drop_duplicates()
+           shape_file=gpd.GeoDataFrame(
+               {'IJ': cells['IJ'].to_numpy()},
+               geometry=shapely.box(cells['x']-au['grid_dx']/2.0, cells['y']-au['grid_dy']/2.0,
+                                    cells['x']+au['grid_dx']/2.0, cells['y']+au['grid_dy']/2.0, ccw=True),
+               crs="EPSG:{0}".format(au['EPSG']))
 
         elif au['type']== 'shape':
            
@@ -212,13 +213,13 @@ for name in list_inv:
         if au['type']== 'csv':
            emis_file=pd.read_csv(au['input_file'],sep=au['sep'], encoding=au['encoding'])
            
-           inProj = pyproj.Proj('init=epsg:{0}'.format(au['EPSG']))
+           inProj = pyproj.CRS.from_epsg(au['EPSG'])
               
         if au['type']== 'shape':
             
            emis_file=gpd.read_file(au['shape_file'], encoding='utf-8') 
             
-           inProj = pyproj.Proj(emis_file.crs)
+           inProj = pyproj.CRS.from_user_input(emis_file.crs)
            emis_file['x']=emis_file['geometry'].x
            emis_file['y']=emis_file['geometry'].y
                

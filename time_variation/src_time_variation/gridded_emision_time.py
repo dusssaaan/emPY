@@ -12,15 +12,43 @@ import netCDF4
 import datetime
 
 coef=(10**6/(8760*3600))
+
+# IOAPI vertical interfaces are taken from this BCON file: the first NLAYS+1 values
+# (the 11 emission layers use the first 12 interfaces of the 33-layer grid).
+VGLVLS_SOURCE = '/data/users/oko001/cmaq_oper_data/static_and_default_files/BCON_v532_ala2km_33_2021_profile'
+
+def read_vglvls(nlay, source=VGLVLS_SOURCE):
+    if not os.path.isfile(source):
+        raise FileNotFoundError(f'Missing VGLVLS source file: {source}')
+    with netCDF4.Dataset(source) as ds:
+        vglvls = np.asarray(ds.getncattr('VGLVLS'), dtype='float32')
+    if vglvls.size < nlay + 1:
+        raise ValueError(f'{source} has {vglvls.size} VGLVLS values; {nlay + 1} needed')
+    return vglvls[:nlay + 1]
+
 def area_time_arrays(time_zone, input_dir,var_names,dic_time_matrix, dic_time_map,dim,ni,nj,dic_array_nc):
    
    
    
    start_time=time.time() 
     
-   dic_species={}         
+   # Gridded inputs are either 2D (ni, nj) or 3D (levels, ni, nj). The number of
+   # output layers is the number of levels of the 3D inputs (1 if all are 2D).
+   n_lev = 1
+   for file in (set(os.listdir(input_dir))-set(['point_sources'])):
+        if not file.endswith('.npy'):
+           continue
+        shape = np.load('{0}/{1}'.format(input_dir,file), mmap_mode='r').shape
+        if len(shape) == 3:
+           if n_lev not in (1, shape[0]):
+              raise ValueError(f'3D inputs have different level counts: {file} {shape}')
+           n_lev = shape[0]
+   print(f'gridded emissions with {n_lev} layer(s)')
+
+   dic_species={}
    for spec in var_names:
-       dic_species[spec]=np.zeros([dim,1,ni,nj])
+       # float32 keeps memory use manageable for many species x layers x hours
+       dic_species[spec]=np.zeros([dim,n_lev,ni,nj], dtype=np.float32)
                                                                                                                                                                                                                                                                                                                                                                 
    for file in (set(os.listdir(input_dir))-set(['point_sources'])):
         f_split=file.split( "-" )
@@ -30,15 +58,21 @@ def area_time_arrays(time_zone, input_dir,var_names,dic_time_matrix, dic_time_ma
            if int(f_split[0]) in dic_time_map.keys():
             
               au=np.load('{0}/{1}'.format(input_dir,file))
-                  
+              # 2D field -> one layer; 3D field -> its own levels (layers, ni, nj)
+              au3 = au if au.ndim == 3 else au[np.newaxis, :, :]
+              n_file_lev = au3.shape[0]
+
               if dic_time_map[int(f_split[0])] not  in dic_array_nc.keys():
-                 au2=np.einsum("kl,i->ikl",au,dic_time_matrix[dic_time_map[int(f_split[0])]])
+                 # time factor per hour: shape (dim,) -> (dim, levels, ni, nj)
+                 au2=np.einsum("lkm,i->ilkm",au3,dic_time_matrix[dic_time_map[int(f_split[0])]])
               else:
-                                                   
+
                  print(f'time matrix is applied for {int(f_split[0])} and {file}')
-                 au2=np.einsum("kl,ikl->ikl",au,dic_array_nc[dic_time_map[int(f_split[0])]])
-             
-              dic_species[f_split[1][:-4]][:,0,:,:]+=au2
+                 # time factor per hour and cell: shape (dim, ni, nj)
+                 au2=np.einsum("lkm,ikm->ilkm",au3,dic_array_nc[dic_time_map[int(f_split[0])]])
+
+              # a 2D field goes to the first layer; a 3D field fills its levels
+              dic_species[f_split[1][:-4]][:,:n_file_lev,:,:]+=au2.astype(np.float32)
             
            else:
               print('{0}-{1} is not taking to time variation'.format(f_split[0],f_split[1][:-4])) 
@@ -62,7 +96,9 @@ def gridded_to_netCDF(output_dir,out_file_name,var_names,dic_species,datum,proje
     # if some pollutans has zero emisions do not take it to the outputs    
     var_names_sel= { key: var_names[key] for key in dic_species }
     var_names=var_names_sel
-    
+    # number of layers comes from the time-varied arrays: (hours, layers, ni, nj)
+    nlay = int(next(iter(dic_species.values())).shape[1])
+
     global_params={ 'CDATE':np.int32('{0}{1:03d}'.format(datetime.datetime.today().year,datetime.datetime.today().timetuple().tm_yday)),
                     'P_ALP':projection['lat_1'],
                     'P_BET':projection['lat_2'],
@@ -78,7 +114,7 @@ def gridded_to_netCDF(output_dir,out_file_name,var_names,dic_species,datum,proje
                     'HISTORY':"",
                     'IOAPI_VERSION':"Id",
                     'NC_STEP':np.int32(1),
-                    'NLAYS':np.int32(1),
+                    'NLAYS':np.int32(nlay),
                     'NTHIK':np.int32(1),
                     'NVARS':np.int32(len(dic_species.keys())),
                     'SDATE':np.int32('{0}{1:03d}'.format(datum.year,datum.timetuple().tm_yday)),
@@ -86,7 +122,7 @@ def gridded_to_netCDF(output_dir,out_file_name,var_names,dic_species,datum,proje
                     'TSTEP':np.int32(10000),
                     'UPNAM':"OPENEOUT        ",
                     'VAR-LIST':"".join('{0:16s}'.format(f) for f in dic_species.keys()),
-                    'VGLVLS':np.array([0., 0],dtype='float32'),
+                    'VGLVLS':read_vglvls(nlay),
                     'VGTOP':np.float32(0.),
                     'VGTYP':-np.int32(1),
                     'WDATE':np.int32('{0}{1:03d}'.format(datetime.datetime.today().year,datetime.datetime.today().timetuple().tm_yday)),

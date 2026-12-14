@@ -2,6 +2,9 @@
 set the parameters for the emPY scripts
 """
 import datetime
+import os
+import netCDF4
+import numpy as np
 
 def emPY_config( datum= "01-01-2010", forecast = "00", start = 0 ):
     """
@@ -104,7 +107,7 @@ def emPY_config( datum= "01-01-2010", forecast = "00", start = 0 ):
     #set input directory
     speciate_input_dir= to_domain_output_directory
     # set the output directory
-    speciate_output_dir='/data/oko/dusan/emPY_v2/data/cmaq_CAMS/outputs-speciation-CAMS' #'/data/users/oko001/cmaq_oper_data/emis_files/outputs-speciation-oper_C0'
+    speciate_output_dir='/data/oko/dusan/emPY_v2/data/cmaq_CAMS/outputs-speciation-CAMS_spec_masks_NMVOC_new' #'/data/users/oko001/cmaq_oper_data/emis_files/outputs-speciation-oper_C0'
     # set the aero spec file
     spec_file= config_path + 'spec_file.csv'
     
@@ -125,21 +128,55 @@ def emPY_config( datum= "01-01-2010", forecast = "00", start = 0 ):
     # set the output directory
     time_variate_output_dir='/data/oko/dusan/emPY_v2/data/cmaq_CAMS/outputs-time_variate-CAMS' #commented for oper script
     #name of output files in form out_file_name-datum
-    out_grid_file_name=f'EM_oper-{datum_str}_{forecast}_for_{start}+{end}.nc' 
-    out_stack_file_name=f'EM_oper_STACK-{datum_str}_{forecast}_for_{start}+{end}.nc' 
+    out_grid_file_name=f'EM_CAMS_TM-{datum_str}_{forecast}_for_{start}+{end}.nc' 
+    out_stack_file_name=f'EM_CAMS_STACK-{datum_str}_{forecast}_for_{start}+{end}.nc' 
     
     #define main time ZONE of domain names must be recognized by library pytz
     T_ZONE='Europe/Prague'
     #time variate _mapping files 
-    tv_mapping=config_path + 'tv_map_em.csv'
-    tv_values=config_path + 'tv_values.csv'
+    tv_mapping=config_path + 'tv_map_em_CAMS.csv'
+    tv_values=config_path + 'tv_values_CAMS.csv'
     #time variate _mapping files
-    tv_series=config_path + 'tv_series.csv'
+    tv_series=config_path + 'tv_series_CAMS.csv'
     
-    # dic with time arrays, provide empty dic_array if no time_matrix is required
-    tf_path = f'/data/oko/products/emfac/{datum.year}/{datum.month:02d}/{datum_str}_{forecast}'
-    dic_array={9020:f'{tf_path}/emfac_{datum_str}_{forecast}_for_{start}+{end}.npy' }
-    
+    # time array for res heating based on HDD
+    res_heat_tm = True # set False if no 
+    if res_heat_tm:    
+
+        inp_metcro_path = f'/data/oko/products/pycip/{datum.year}/{datum.month:02d}/{datum_str}_{forecast}'
+        # mean temperature
+        td = netCDF4.Dataset(f'{inp_metcro_path}/METCRO2D_PYCIP-{datum.isoformat()[:10]}_{forecast}_for_{start}+{end}.nc')
+        Td = np.array( td['TEMP2'][:,0,:,:].mean(axis = 0) )
+        # hdd mean from 2021
+        inp_hdd_annual = f'/data/users/oko001/cmaq_oper_data/static_and_default_files/hdd_mean_2021.npy'
+        hdd_mean = np.load( inp_hdd_annual )
+        
+        fh = [0.3643, 0.3073, 0.2659, 0.1944, 0.2111, 0.3399, 0.4552, 0.5267,
+         0.5875, 0.5413, 0.4396, 0.4088, 0.4775, 0.7976, 0.7837, 0.9920,
+         1.4752, 2.6366, 2.9885, 2.8722, 2.4165, 1.8139, 1.5661, 0.5382]
+
+        if forecast    ==  '12':
+
+           fh = fh[12:] + fh[:13]
+
+        elif forecast  ==  '00':
+
+           fh = fh + [0.3643]
+
+        def calc_res_heat_em_fac(Td, fh, hdd_mean):
+
+           hdd = 286.15 -Td
+           hdd[ hdd < 0 ] = 0
+
+           return np.einsum('i,jk -> ijk', fh, hdd[:,:]/hdd_mean[:,:] ) #  not implemented: Non-heating share f = 0.2: the factor is now [f + (1-f)* HDD / HDD_mean_prev]*fh
+
+        em_fac =  calc_res_heat_em_fac(Td, fh, hdd_mean)
+        
+        # key must be text: emission categories store time_profile as '9020'
+        dic_array={'9020': em_fac}
+    else: 
+        dic_array={}
+
     dim = 25 # time dimenson of final netcdf files
     
     # specific for oper run normaly set datum_map = datum
@@ -161,13 +198,15 @@ def emPY_config( datum= "01-01-2010", forecast = "00", start = 0 ):
         datum_map = datum + datetime.timedelta(hours=36)
     
     var_names={
+    'AACD': ['moles/s', 'AACD', 'Model species AACD'],
     'ACET': ['moles/s', 'ACET', 'Model species ACET'],
+    'ACROLEIN': ['moles/s', 'ACROLEIN', 'Model species ACROLEIN'],
     'ALD2': ['moles/s', 'ALD2', 'Model species ALD2'],
     'ALD2_PRIMARY': ['moles/s', 'ALD2_PRIMARY', 'Model species ALD2_PRIMARY'],
     'ALDX': ['moles/s', 'ALDX', 'Model species ALDX'],
     'BAP': ['g/s', 'BAP', 'Model species BAP'],
-    'BENZ': ['moles/s', 'BENZ', 'Model species BENZ'],
     'BENZENE': ['moles/s', 'BENZENE', 'Model species BENZENE'],
+    'BUTADIENE13': ['moles/s', 'BUTADIENE13', 'Model species BUTADIENE13'],
     'CH4': ['moles/s', 'CH4', 'Model species CH4'],
     'CO': ['moles/s', 'CO', 'Model species CO'],
     'ETH': ['moles/s', 'ETH', 'Model species ETH'],
@@ -190,6 +229,7 @@ def emPY_config( datum= "01-01-2010", forecast = "00", start = 0 ):
     'NR': ['moles/s', 'NR', 'Model species NR'],
     'NVOL': ['moles/s', 'NVOL', 'Model species NVOL'],
     'OLE': ['moles/s', 'OLE', 'Model species OLE'],
+    'PACD': ['moles/s', 'PACD', 'Model species PACD'],
     'PAL': ['g/s', 'PAL', 'Model species PAL'],
     'PAR': ['moles/s', 'PAR', 'Model species PAR'],
     'PCA': ['g/s', 'PCA', 'Model species PCA'],
@@ -225,4 +265,3 @@ def emPY_config( datum= "01-01-2010", forecast = "00", start = 0 ):
     
     
     return locals()
-

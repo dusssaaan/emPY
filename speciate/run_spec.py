@@ -213,7 +213,7 @@ if len(list_inv)>0:
                    print(f'!!!!Error and warning cat id {cat_poll_old[0]} is more than one time in em_cat_file') 
                    sys.exit()
                 elif cat.shape[0]==1:
-                   cat=int(cat['speciation_profile']) 
+                   cat=int(cat['speciation_profile'].iloc[0]) 
                                                 
                    select_spec=spec[(spec.cat==cat) & (spec.old_name==cat_poll_old[1])]
                    

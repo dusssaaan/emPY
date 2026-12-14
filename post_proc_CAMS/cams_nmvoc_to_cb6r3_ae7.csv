@@ -1,0 +1,126 @@
+cams_code,cams_name,cams_mw_g_mol,c_atoms,cmaq_emission_species,mole_ratio,mapping_status,mapping_basis,note
+101,methanol,32,1,MEOH,1,exact,explicit_cb6r3,
+102,ethanol,46,2,ETOH,1,exact,explicit_cb6r3,
+103,1-propanol,60,3,PAR,3,rule,epa_carbon_bond_rule,
+104,2-propanol,60,3,PAR,3,rule,epa_carbon_bond_rule,
+105,unbranched butanols,74.12,4,PAR,4,group_assumption,epa_carbon_bond_rule,All isomers represented by four PAR bonds
+107,pentanols & higher alcohols,88.15,5,PAR,5,group_assumption,epa_carbon_bond_rule,Workbook average carbon number used
+121,furfuryl alcohol,98,5,OLE,1.666666666667,rule,epa_furan_rule,EPA OLE to PAR balancing rule applied
+121,furfuryl alcohol,98,5,PAR,1.666666666667,rule,epa_furan_rule,EPA OLE to PAR balancing rule applied
+131,benzyl alcohol,108,7,TOL,1,group_assumption,aromatic_priority,Represented by the C7 monoalkyl aromatic surrogate
+191,non-speciated alcohols,72.444444,3.888889,PAR,3.888889,group_assumption,epa_carbon_bond_rule,Workbook average carbon number used
+201,ethane,30,2,ETHA,1,exact,explicit_cb6r3,
+202,propane,44,3,PRPA,1,exact,explicit_cb6r3,
+203,(n-)butane,58,4,PAR,4,rule,epa_carbon_bond_rule,
+204,2-methylpropane,58,4,PAR,4,rule,epa_carbon_bond_rule,
+205,non-speciated butanes,58,4,PAR,4,group_assumption,epa_carbon_bond_rule,All isomers represented by four PAR bonds
+206,(n-)pentane,72,5,PAR,5,rule,epa_carbon_bond_rule,
+207,2-methylbutane,72,5,PAR,5,rule,epa_carbon_bond_rule,
+208,"2,2-dimethylpropane",72,5,PAR,5,rule,epa_carbon_bond_rule,
+209,non-speciated pentanes,72,5,PAR,5,group_assumption,epa_carbon_bond_rule,All isomers represented by five PAR bonds
+210,hexanes,86,6,PAR,6,group_assumption,epa_carbon_bond_rule,Workbook average carbon number used
+211,heptanes,100,7,PAR,7,group_assumption,epa_carbon_bond_rule,Workbook average carbon number used
+212,octanes,114,8,PAR,8,group_assumption,epa_carbon_bond_rule,Workbook average carbon number used
+213,nonanes & higher alkanes,184,13,PAR,13,group_assumption,epa_carbon_bond_rule,Volatility information is unavailable so IVOC and NVOL assignment is not attempted
+221,cycloalkanes,84,6,PAR,6,group_assumption,epa_carbon_bond_rule,Workbook average carbon number used
+291,non-speciated alkanes <= pentane,44,3,PAR,3,group_assumption,epa_carbon_bond_rule,Workbook average carbon number used
+292,non speciated alkanes hexanes +,114,8,PAR,8,group_assumption,epa_carbon_bond_rule,Volatility information is unavailable so IVOC and NVOL assignment is not attempted
+301,ethene,28,2,ETH,1,exact,explicit_cb6r3,
+302,propene,42,3,OLE,1,rule,epa_terminal_alkene_rule,
+302,propene,42,3,PAR,1,rule,epa_terminal_alkene_rule,
+303,1-butene,56,4,OLE,1,rule,epa_terminal_alkene_rule,
+303,1-butene,56,4,PAR,2,rule,epa_terminal_alkene_rule,
+304,2-butene,56,4,IOLE,1,rule,epa_internal_alkene_rule,
+305,2-methylpropene,56,4,OLE,1,rule,epa_terminal_alkene_rule,
+305,2-methylpropene,56,4,PAR,2,rule,epa_terminal_alkene_rule,
+306,non-speciated butenes,56,4,OLE,0.5,group_assumption,equal_terminal_internal_mix,Half terminal and half internal alkene assumed
+306,non-speciated butenes,56,4,IOLE,0.5,group_assumption,equal_terminal_internal_mix,Half terminal and half internal alkene assumed
+306,non-speciated butenes,56,4,PAR,1,group_assumption,equal_terminal_internal_mix,Half terminal and half internal alkene assumed
+307,1-pentene,70,5,OLE,1,rule,epa_terminal_alkene_rule,
+307,1-pentene,70,5,PAR,3,rule,epa_terminal_alkene_rule,
+308,2-pentene,70,5,IOLE,1,rule,epa_internal_alkene_rule,
+308,2-pentene,70,5,PAR,1,rule,epa_internal_alkene_rule,
+309,branched pentenes,70,5,OLE,0.5,group_assumption,equal_terminal_internal_mix,Half terminal and half internal alkene assumed
+309,branched pentenes,70,5,IOLE,0.5,group_assumption,equal_terminal_internal_mix,Half terminal and half internal alkene assumed
+309,branched pentenes,70,5,PAR,2,group_assumption,equal_terminal_internal_mix,Half terminal and half internal alkene assumed
+310,non-speciated pentenes,69,5,OLE,0.5,group_assumption,equal_terminal_internal_mix,Half terminal and half internal alkene assumed
+310,non-speciated pentenes,69,5,IOLE,0.5,group_assumption,equal_terminal_internal_mix,Half terminal and half internal alkene assumed
+310,non-speciated pentenes,69,5,PAR,2,group_assumption,equal_terminal_internal_mix,Half terminal and half internal alkene assumed
+311,1-hexene,98,6,OLE,1,rule,epa_terminal_alkene_rule,Workbook molecular weight retained but appears inconsistent with C6H12
+311,1-hexene,98,6,PAR,4,rule,epa_terminal_alkene_rule,Workbook molecular weight retained but appears inconsistent with C6H12
+312,2-hexene & 3-hexene,98,6,IOLE,1,rule,epa_internal_alkene_rule,Workbook molecular weight retained but appears inconsistent with C6H12
+312,2-hexene & 3-hexene,98,6,PAR,2,rule,epa_internal_alkene_rule,Workbook molecular weight retained but appears inconsistent with C6H12
+314,non-speciated hexenes,97,6,OLE,0.5,group_assumption,equal_terminal_internal_mix,Workbook molecular weight retained but appears inconsistent with C6H12
+314,non-speciated hexenes,97,6,IOLE,0.5,group_assumption,equal_terminal_internal_mix,Workbook molecular weight retained but appears inconsistent with C6H12
+314,non-speciated hexenes,97,6,PAR,3,group_assumption,equal_terminal_internal_mix,Workbook molecular weight retained but appears inconsistent with C6H12
+315,heptenes & higher alkenes,182,13,OLE,0.5,group_assumption,equal_terminal_internal_mix,Half terminal and half internal alkene assumed using workbook average carbon number
+315,heptenes & higher alkenes,182,13,IOLE,0.5,group_assumption,equal_terminal_internal_mix,Half terminal and half internal alkene assumed using workbook average carbon number
+315,heptenes & higher alkenes,182,13,PAR,10,group_assumption,equal_terminal_internal_mix,Half terminal and half internal alkene assumed using workbook average carbon number
+320,propadiene,40,3,OLE,1,group_assumption,representative_c3_alkene,Allene is represented as one OLE plus one PAR
+320,propadiene,40,3,PAR,1,group_assumption,representative_c3_alkene,Allene is represented as one OLE plus one PAR
+321,"1,3-butadiene",55,4,BUTADIENE13,1,exact,explicit_cb6r3,Workbook molecular weight is rounded high relative to the pure compound
+324,monoterpenes,136,10,TERP,1,group_assumption,explicit_cb6r3_group,Grouped monoterpenes use TERP rather than APIN
+331,ethyne,26,2,ETHY,1,exact,explicit_cb6r3,
+332,propyne,40,3,OLE,1,rule,epa_triple_bond_rule,
+332,propyne,40,3,PAR,1,rule,epa_triple_bond_rule,
+391,non-speciated alkenes,42,3,OLE,1,group_assumption,representative_c3_alkene,Workbook average C3 alkene used
+391,non-speciated alkenes,42,3,PAR,1,group_assumption,representative_c3_alkene,Workbook average C3 alkene used
+401,benzene,78,6,BENZ,1,exact,cmaq_desid_emission_name,BENZ is the default DESID emission name mapped to CMAQ BENZENE
+402,methylbenzene,92,7,TOL,1,exact,explicit_cb6r3,
+403,"1,2-dimethylbenzene",106,8,XYLMN,1,exact,explicit_cb6r3,
+404,"1,3- & 1,4-dimethylbenzene",106,8,XYLMN,1,exact,explicit_cb6r3,
+405,non-speciated dimethylbenzenes,106,8,XYLMN,1,group_assumption,explicit_cb6r3_group,All dimethylbenzene isomers represented by XYLMN
+406,ethylbenzene,106,8,TOL,1,rule,epa_monoalkyl_aromatic_rule,
+406,ethylbenzene,106,8,PAR,1,rule,epa_monoalkyl_aromatic_rule,
+407,trimethylbenzenes,120,9,XYLMN,1,rule,epa_polyalkyl_aromatic_rule,
+407,trimethylbenzenes,120,9,PAR,1,rule,epa_polyalkyl_aromatic_rule,
+408,other C9 aromatics,120,9,XYLMN,1,group_assumption,representative_polyalkyl_aromatic,Represented as XYLMN plus one PAR
+408,other C9 aromatics,120,9,PAR,1,group_assumption,representative_polyalkyl_aromatic,Represented as XYLMN plus one PAR
+409,C10 & higher aromatics,148,11,XYLMN,1,group_assumption,representative_polyalkyl_aromatic,Workbook average carbon number used
+409,C10 & higher aromatics,148,11,PAR,3,group_assumption,representative_polyalkyl_aromatic,Workbook average carbon number used
+421,styrene,104,8,TOL,1,group_assumption,aromatic_priority,EPA aromatic-priority concept used
+421,styrene,104,8,PAR,1,group_assumption,aromatic_priority,EPA aromatic-priority concept used
+491,non-speciated aromatics,120,9,XYLMN,1,group_assumption,representative_polyalkyl_aromatic,Workbook average C9 aromatic used
+491,non-speciated aromatics,120,9,PAR,1,group_assumption,representative_polyalkyl_aromatic,Workbook average C9 aromatic used
+591,non-speciated chlorinated HC's,138.754,2.6,UNR,1,unreactive,epa_low_reactivity_rule,CB6R3 has no transported UNR model species
+602,ethyl ethanoate,88,4,PAR,4,rule,epa_carbon_bond_rule,
+603,propyl ethanoates,102.13,5,PAR,5,group_assumption,epa_carbon_bond_rule,All isomers represented by five PAR bonds
+621,other esters,116.16,6,PAR,6,group_assumption,epa_carbon_bond_rule,Workbook average carbon number used
+631,methanoic acid,46,1,FACD,1,exact,explicit_cb6r3,
+632,ethanoic acid,60,2,AACD,1,exact,explicit_cb6r3,
+633,propanoic acid,74,3,PACD,1,rule,epa_higher_acid_rule,EPA S2S higher-acid rule used
+633,propanoic acid,74,3,PAR,1,rule,epa_higher_acid_rule,EPA S2S higher-acid rule used
+634,other acids,138.97,6.8,PACD,1,group_assumption,epa_higher_acid_rule,Workbook average carbon number used
+634,other acids,138.97,6.8,PAR,4.8,group_assumption,epa_higher_acid_rule,Workbook average carbon number used
+691,non-speciated esters,104.8,5.2,PAR,5.2,group_assumption,epa_carbon_bond_rule,Workbook average carbon number used
+693,non-speciated acids,60,2,PACD,1,group_assumption,epa_higher_acid_rule,Generic acid follows the EPA S2S higher-acid rule
+731,other ethers,82,5,PAR,5,group_assumption,epa_carbon_bond_rule,Workbook average carbon number used
+791,non-speciated ethers,80,4,PAR,4,group_assumption,epa_carbon_bond_rule,Workbook average carbon number used
+801,methanal,30,1,FORM,1,exact,explicit_cb6r3,
+802,ethanal,44,2,ALD2,1,exact,explicit_cb6r3,
+803,propanal,58,3,ALDX,1,rule,epa_higher_aldehyde_rule,
+803,propanal,58,3,PAR,1,rule,epa_higher_aldehyde_rule,
+804,butanal,72,4,ALDX,1,rule,epa_higher_aldehyde_rule,
+804,butanal,72,4,PAR,2,rule,epa_higher_aldehyde_rule,
+805,2-methylpropanal,72,4,ALDX,1,rule,epa_higher_aldehyde_rule,
+805,2-methylpropanal,72,4,PAR,2,rule,epa_higher_aldehyde_rule,
+806,saturated pentanals & higher alkanals,100,6,ALDX,1,group_assumption,epa_higher_aldehyde_rule,Workbook average carbon number used
+806,saturated pentanals & higher alkanals,100,6,PAR,4,group_assumption,epa_higher_aldehyde_rule,Workbook average carbon number used
+821,furfural,96,5,OLE,1.666666666667,rule,epa_furan_rule,EPA OLE to PAR balancing rule applied
+821,furfural,96,5,PAR,1.666666666667,rule,epa_furan_rule,EPA OLE to PAR balancing rule applied
+831,propenal,57,3,ACROLEIN,1,exact,explicit_cb6r3,DESID also copies emitted ACROLEIN to ACRO_PRIMARY
+832,2-butenal,71,4,ALDX,1,rule,epa_higher_aldehyde_rule,Internal double bond is not separately retained under the functional-group priority rule
+832,2-butenal,71,4,PAR,2,rule,epa_higher_aldehyde_rule,Internal double bond is not separately retained under the functional-group priority rule
+841,benzaldehyde,106,7,TOL,1,group_assumption,aromatic_priority,EPA aromatic-priority concept used
+851,propanone,58,3,ACET,1,exact,explicit_cb6r3,
+852,butanone,72,4,KET,1,rule,epa_ketone_rule,
+852,butanone,72,4,PAR,3,rule,epa_ketone_rule,
+854,other ketones,86.13,5,KET,1,group_assumption,epa_ketone_rule,Workbook average carbon number used
+854,other ketones,86.13,5,PAR,4,group_assumption,epa_ketone_rule,Workbook average carbon number used
+891,non-speciated aldehydes,44,2,ALD2,1,group_assumption,representative_c2_aldehyde,Workbook average equals acetaldehyde
+895,non-speciated ketones,78,4.75,KET,1,group_assumption,epa_ketone_rule,Workbook average carbon number used
+895,non-speciated ketones,78,4.75,PAR,3.75,group_assumption,epa_ketone_rule,Workbook average carbon number used
+901,HCFC's,140,10,UNR,1,unreactive,epa_low_reactivity_rule,Workbook carbon number appears inconsistent and CB6R3 has no transported UNR model species
+921,ethane nitrile,55,3,UNR,1,unreactive,epa_low_reactivity_rule,Name molecular weight and carbon count are mutually inconsistent
+931,other others,519,17,UNR,1,unresolved,insufficient_chemical_identity,No functional group volatility or reactivity information is available
+993,non-speciated others,83.047212,4.818702,PAR,4.818702,group_assumption,generic_carbon_fallback,Carbon-only fallback because chemical identity is unavailable

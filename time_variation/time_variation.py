@@ -53,6 +53,9 @@ projection  = emPY_config_file['projection']
 # general parameters
 
 em_cat_file = pd.read_csv(emPY_config_file["em_cat_file"]) #emission category file
+# strip stray spaces in time_profile names (e.g. " A", "C ") so they match tv_map / tv_series keys
+if not pd.api.types.is_numeric_dtype(em_cat_file["time_profile"]):
+    em_cat_file["time_profile"] = em_cat_file["time_profile"].str.strip()
 var_names   = emPY_config_file["var_names"] # metadata for pollutants in cmaq input netcdf file
 spec_file   = emPY_config_file["spec_file"]
 
@@ -112,9 +115,6 @@ if not any(input_path.glob("*.npy")):
     missing_inputs.append(str(input_path / "*.npy"))
 if expected_point_sources and not has_point_sources:
     missing_inputs.append(str(point_input))
-for array_file in dic_array.values():
-    if not Path(array_file).is_file():
-        missing_inputs.append(str(array_file))
 if missing_inputs:
     sys.exit("Missing time-variation inputs: " + ", ".join(missing_inputs))
 
@@ -131,17 +131,13 @@ for generated_file in (final_grid_path, final_stack_path):
         generated_file.unlink()
 output_dir = str(output_path)
 
-dic_array_nc={}
-for cat in dic_array:
-    dic_array_nc[cat]= np.load(dic_array[cat])
-
 
 dic_time_map=dict(zip(em_cat_file["cat_internal"], em_cat_file["time_profile"]))
 dic_time_matrix=tm.time_matrix(time_zone, tv_values, tv_mapping, tv_series, em_cat_file, datum_map, dim)
 
 print("####################### Processing area sources ############################################")
 
-dic_species=gt.area_time_arrays(time_zone, input_dir,var_names,dic_time_matrix, dic_time_map,dim,ni,nj,dic_array_nc)
+dic_species=gt.area_time_arrays(time_zone, input_dir,var_names,dic_time_matrix, dic_time_map,dim,ni,nj,dic_array)
 gt.gridded_to_netCDF(output_dir,out_grid_file_name,var_names_sel,dic_species,datum_map,projection,grid_params,dim )
 
 if has_point_sources:

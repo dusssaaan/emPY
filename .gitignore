@@ -4,3 +4,7 @@
 # Python bytecode generated in this repository
 __pycache__/
 *.pyc
+
+# Comparisons and generated data (not part of the code)
+/comparisons/
+post_proc_CAMS/data/

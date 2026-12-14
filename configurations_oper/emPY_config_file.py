@@ -2,8 +2,9 @@
 set the parameters for the emPY scripts
 """
 import datetime
+import numpy as np
 
-def emPY_config( datum= "01-01-2010", forecast = "00", start = 0 ):
+def emPY_config( datum= "04-12-2026", forecast = "00", start = 0 ):
     """
     datum in form dd-mm-YYYY
     forecast: '00' or '12'
@@ -136,7 +137,7 @@ def emPY_config( datum= "01-01-2010", forecast = "00", start = 0 ):
     
     # dic with time arrays, provide empty dic_array if no time_matrix is required
     tf_path = f'/data/oko/products/emfac/{datum.year}/{datum.month:02d}/{datum_str}_{forecast}'
-    dic_array={9020:f'{tf_path}/emfac_{datum_str}_{forecast}_for_{start}+{end}.npy' }
+    dic_array={9020: np.load(f'{tf_path}/emfac_{datum_str}_{forecast}_for_{start}+{end}.npy') }
     
     dim = 25 # time dimenson of final netcdf files
     

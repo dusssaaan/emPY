@@ -40,7 +40,9 @@ def point_to_domain(emis_file,output_dir, name, def_emis, projection, inProj, gr
  
     outProj = pyproj.Proj(projection)
    
-    x,y =pyproj.transform(inProj,outProj,list(emis_file['x'][:]), list(emis_file['y'][:]))
+    # inProj is a CRS (source coordinates); always_xy keeps x=easting/lon, y=northing/lat
+    transformer = pyproj.Transformer.from_crs(inProj, pyproj.CRS.from_dict(projection), always_xy=True)
+    x,y = transformer.transform(list(emis_file['x'][:]), list(emis_file['y'][:]))
  
     emis_file['x']=x
     emis_file['y']=y

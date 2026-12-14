@@ -30,7 +30,7 @@ def group_point_sources(points_path, list_point):
         print('!!!!!!!!!!!!!!',file)                
         data_file=pd.read_csv('{0}/{1}'.format(points_path,file))
             
-        df=df.append(data_file, sort=False)
+        df=pd.concat([df, data_file], sort=False)
         
     df=df.reset_index()
     
