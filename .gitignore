@@ -8,3 +8,4 @@ __pycache__/
 # Comparisons and generated data (not part of the code)
 /comparisons/
 post_proc_CAMS/data/
+/cmaq_new_oper/
