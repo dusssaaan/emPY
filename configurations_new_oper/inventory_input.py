@@ -13,6 +13,15 @@ config_path = '/data/oko/dusan/emPY_v2/configurations_new_oper/'
 
 cams_input_path = '/data/oko/dusan/CAMS_DATA/emis_CAMS-REG-ANT_v8.1'
 
+# PM2.5 components (PEC, POC, PSO4, PNA, PMOTHR) are not original CAMS files: they are
+# created from CAMS PM2.5 by post_proc_CAMS/speciate_pm25_netcdf.py and read from its output.
+pm_split_path = '/data/oko/dusan/emPY_v2/data/cmaq_CAMS/CAMS-REG-ANT_v8.1_PM_speciated_2022'
+PM_SPLIT = ('pec', 'poc', 'pso4', 'pna', 'pmothr')
+
+def cams_file(pol, cams_path, year=2022):
+    base = pm_split_path if pol in PM_SPLIT else cams_path
+    return f"{base}/CAMS-REG-ANT_EUR_0.05x0.1_anthro_{pol}_v8.1_yearly/CAMS-REG-ANT_EUR_0.05x0.1_anthro_{pol}_v8.1_yearly_{year}.nc"
+
 # CAMS-REG anthropogenic area emissions
 #
 # NOx convention: CAMS-REG-ANT v8.1 NOx is mass expressed as NO
@@ -26,7 +35,7 @@ cams_input_path = '/data/oko/dusan/CAMS_DATA/emis_CAMS-REG-ANT_v8.1'
 d['CAMS_v8.1_2022']={
 'source_type':'A',
 'type':'CAMS_netCDF4_A+P',
-'input_file_function': (lambda pol: f"{cams_input_path}/CAMS-REG-ANT_EUR_0.05x0.1_anthro_{pol}_v8.1_yearly/CAMS-REG-ANT_EUR_0.05x0.1_anthro_{pol}_v8.1_yearly_2022.nc"),
+'input_file_function': (lambda pol, _p=cams_input_path: cams_file(pol, _p)),
 'x':'lon',
 'y':'lat',
 'EPSG':4326,

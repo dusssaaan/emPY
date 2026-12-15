@@ -36,7 +36,7 @@ from create_nmvoc_cb6r3_profiles import (
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_BASE_SPEC = PROJECT_ROOT / "configurations_CAMS/spec_file.csv"
+DEFAULT_BASE_SPEC = PROJECT_ROOT / "configurations_oper/spec_file.csv"
 DEFAULT_OUTPUT_TEMPLATE = (
     "configurations_CAMS/spec_file_CAMS_NMVOC_median_{year}.csv"
 )
