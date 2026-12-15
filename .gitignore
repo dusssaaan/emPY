@@ -9,3 +9,9 @@ __pycache__/
 /comparisons/
 post_proc_CAMS/data/
 /cmaq_new_oper/
+
+# LaTeX build files
+*.log
+*.aux
+*.out
+*.toc

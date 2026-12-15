@@ -69,19 +69,13 @@
 %Slovak hydrometeorological institute, Jeséniova 17, 833 15, Bratislava, Slovakia
 %dusan.stefanik@shmu.sk    
 %\end{center}
-\section*{Abstrakt}
-\sectionrule
 
-
-Predložená práca popisuje jednoduchý softvér na prípravu emisií do chemicko-transportného modelu: emPY. Program emPY bol vyvinutý na SHMÚ pre vnútorné účely, avšak je voľne dostupný a stiahnuteľný na stránkach GitHub. Je naprogramovaný v jazyku Python 3. Pozostáva z troch hlavných podprogramov, ktorých účelom je: a) rozmiestniť emisie z emisných inventarizácií do domény chemicko-transportného modelu s definovaným rozlíšením a projekciou, b) vykonať podrobnú speciáciu  nemetánových prchavých organických zlúčenín NMVOC a jemných častíc PM$_{2.5}$ na chemické zlúčeniny vyžadované chemicko-transportným  modelom, c) na základe časových profilov vytvoriť z ročných emisných vstupov hodinové emisné výstupy v požadovanom formáte netCDF4. Pomocou modelu emPY boli vygenerované emisie pre model CMAQ vo viacerých projektoch. V dvoch rozsiahlejších projektoch bol použitý pri posudzovaní dopadu zníženia emisií na zmenu koncentrácií. Jeden z nich bol projekt v spolupráci so Svetou bankou pod názvom: Reimbursable Advisory Services, výsledky ktorého by mali byť zahrnuté v Stratégii na zlepšenie kvality ovzdušia. Druhým z nich bol medzinárodný projekt pod názvom: Implementation of Air Quality Plan for Malopolska Region Malopolska in a Healthy Atmosphere. Okrem týchto projektov boli výstupy z modelu emPY použité aj pri detailnejšom modelovaní kvality ovzdušia na Slovensku, ktorého výsledkom sú mapy priemerných koncentrácií niektorých znečisťujćich látok v roku 2017 s rozlíšením 1,5 km. Tieto mapy boli taktiež zahrnuté do kompozitných máp FAIRMODE. Výsledné koncentrácie agregované za okresy sú použité v ďalšom projekte MŽP skúmajúcom dopad znečistenia ovzdušia na zdravie obyvateľov pod názvom: Drivers and Health Impacts of the Ambient Air Pollution. Jedným z cieľov prezentovaného článku je snaha o zavedenie dobrej praxe v SHMÚ, aby sa k vyvinutým zdrojovým kódom tvorili stručné používateľské príručky, čím by boli dostupné aj pre iných používateľov.
-
-\textbf{Kľúčové slová:} emisie, časové profily, speciácia, chemicko-transportný model, kvalita ovzdušia
 
 \section*{Anotation}
 \sectionrule
-A simple software for preparation of emission inputs for chemical-transport (CTM) model was developed. This software consists of three main subprograms that subsequently import various emissions inputs to the model domain, make the speciation of PM$_{2.5}$ and NMVOC pollutants, and disaggregate the annual emissions to the hourly profiles. Final outputs of the program are the CMAQ-ready emission inputs files in standard netCDF format.   
+A simple software for preparation of emission inputs for chemical-transport (CTM) model was developed. This software consists of three main subprograms that subsequently import various emissions inputs to the model domain, make the speciation of PM$_{2.5}$ and NMVOC pollutants, and disaggregate the annual emissions to the hourly profiles. Final outputs of the program are the CMAQ-ready emission inputs files in standard netCDF format. The second version of the software allows CAMS-REG-ANT v8.1 regional emissions to be used directly as input to the CMAQ model.   
 
-\textbf{Keywords:} emissions, time profiles, speciation, grid allocation, chemical-transport model, air quality
+\textbf{Keywords:} emissions, time profiles, speciation, grid allocation, chemical-transport model, air quality, CAMS regional emissions
 
 
 
@@ -104,27 +98,23 @@ Following the steps bellow, you will be able to use the emPY in the proper way:
 \begin{itemize}
     \item[1.] Download and install the Anaconda distribution of Python https://www.anaconda.com/distribution/ .
     \item[2.] Make a new conda environment 
-    https://docs.conda.io/projects/conda/en/latest/user-guide/tasks/manage-environments.html by: conda create --name myenv, where myenv is arbitrary name for your new environment in which emPY software will be running 
-    \item[3.] Install geopandas library to the myenv environment by: conda install -c conda-forge geopandas
-    \item[4.] Install pytz, netCDF4 libraries
-    \item[5.] test if all required libraries are properly installed by typing in the ipython prompt:\\
-    import geopandas\\
-    import netCDF4\\
-    import numpy\\
-    import pandas\\
-    import shapely\\
-    import pyproj\\
-    import pytz\\
+    https://docs.conda.io/projects/conda/en/latest/user-guide/tasks/manage-environments.html by: 
+    Create a new conda environment and install the tested versions of the packages:
+\begin{verbatim}
+conda create -n empy -c conda-forge python=3.14
+conda activate empy
+conda install -c conda-forge \
+    numpy=2.4.6 pandas=3.0.3 geopandas=1.1.3 \
+    shapely=2.1.2 pyproj=3.7.2 netcdf4=1.7.4 pytz=2026.6
+\end{verbatim}
+
+If conda does not find an exact version, install that package with pip inside the same environment, for example \texttt{pip install pandas==3.0.3}. The versions are important: the code was adapted to pandas 3.0 (for example \texttt{.iloc[0]} instead of \texttt{float(Series)} and \texttt{pd.concat} instead of \texttt{DataFrame.append}).
     \item[6.] Download the software from the GitHub page https://github.com/dusssaaan/emPY
 \end{itemize}
     
 %The software is tested to work in Linux system\footnote{It can by run also for the Windows system, but it was not tested there till now.} and with following version of libraries:     
 
 \section{Description and running of the emPY  software}
-The emPY software was developed at SHMU for the preparation of the emission inputs for the CMAQ chemical-transport model. It is fully written in Python programming language and is structured in easily-extensible way - it means that user can easily add some new functionality. It consists of the three main subprograms and some preprocessors. The software was inspired by SMOKE \cite{smoke} and FUME \cite{FUME} emission processors. Although above mentioned processors are more universal and robust they were not appropriate for purposes of SHMU . Presented model emPY is just suited for the CMAQ model \cite{epa, KMO} and for purposes of SHMU, but is free to use and available in the GitHub site.  The software can also read the CAMS-REG-ANT European anthropogenic inventory, as area sources or as 3D emissions with a vertical distribution of the elevated sources; see Section \ref{sec:cams}. It does not produce biogenic emissions since this is done in CMAQ internally. The schematic description of the emPY software is shown in Figure \ref{fig:model_description}. The file structure of the software is shown in Appendix \ref{appendix}, where  the file structure of the output data is also shown. Adhering to this structure is very important in order to avoid possible confusions which can appear in processing of large number of the emission inventories.  
-
-
-The description of the individual subprograms and way of their usage are presented in the following subsections.
 
 \begin{figure}[h!] %[h*]
 \begin{center}
@@ -135,6 +125,14 @@ The description of the individual subprograms and way of their usage are present
   {\center\it\caption{\label{fig:model_description}
    Schema of the emPY software}}
 \end{figure}
+
+
+
+The emPY software was developed at SHMU for the preparation of the emission inputs for the CMAQ chemical-transport model. It is fully written in Python programming language and is structured in easily-extensible way - it means that user can easily add some new functionality. It consists of the three main subprograms and some preprocessors. The software was inspired by SMOKE \cite{smoke} and FUME \cite{FUME} emission processors. Although above mentioned processors are more universal and robust they were not appropriate for purposes of SHMU . Presented model emPY is just suited for the CMAQ model \cite{epa, KMO} and for purposes of SHMU, but is free to use and available in the GitHub site.  The software can also read the CAMS-REG-ANT European anthropogenic inventory, as area sources or as 3D emissions with a vertical distribution of the elevated sources; see Section \ref{sec:cams}. It does not produce biogenic emissions since this is done in CMAQ internally. The schematic description of the emPY software is shown in Figure \ref{fig:model_description}. The file structure of the software is shown in Appendix \ref{appendix}, where  the file structure of the output data is also shown. Adhering to this structure is very important in order to avoid possible confusions which can appear in processing of large number of the emission inventories.  
+
+
+The description of the individual subprograms and way of their usage are presented in the following subsections.
+
 
 \subsection{to\_domain program}
 Main purpose of the to\_domain program is to convert emission inventories of the area, line, and point sources to the gridded domain with projection and resolution of the CTM model. It also translates the specific inventory category numbers and pollutant names from given emission inventories to unified numbers and names used in the model.
@@ -177,8 +175,6 @@ As one can see from Appendix \ref{appendix}, outputs of the to\_domain program a
 \end{figure}
 
 
-\subsubsection{Area sources}
-Inventory emissions for the area sources can by in three formats a) in a shape-file with various polygons with specific emissions b) in a csv format, regularly gridded in projection defined by EPSG c) in a combination of a csv file, in which the emissions are specified, and shape file in which the geometries are specified. The possible keys in dictionary item in inventory\_input file for the area sources are in Table \ref{table:1}.
 
 \begin{center}
 \begin{table}[h!]
@@ -210,13 +206,14 @@ Inventory emissions for the area sources can by in three formats a) in a shape-f
  mask\_out & True (if mask\_out is not present the default is False) ${^\dagger} {^\dagger}$ & optional \\
  \hline
 \end{tabular}
-\caption{Keys in inventory\_input file for the area sources }
+\caption{Keys in inventory\_input file for the area sources \\$^\dagger$ The equations need to be separated with comma, the most left equation is applied first, then second etc., for example 'NO2= 0.05*NOX, NO= 0.652*NOX-0.652*NO2, BZN=0.016*NMVOC, NMBVOC=NMVOC-BZN'. \newline
+${^\dagger} {^\dagger}$ If mask\_out=True the mask array defined in the path mask\_area in emPY\_config\_file.py will be applied}
 \label{table:1}
 \end{table}
 \end{center}
 
-$^\dagger$ The equations need to be separated with comma, the most left equation is applied first, then second etc., for example 'NO2= 0.05*NOX, NO= 0.652*NOX-0.652*NO2, BZN=0.016*NMVOC, NMBVOC=NMVOC-BZN'. \newline
-${^\dagger} {^\dagger}$ If mask\_out=True the mask array defined in the path mask\_area in emPY\_config\_file.py will be applied
+\subsubsection{Area sources}
+Inventory emissions for the area sources can by in three formats a) in a shape-file with various polygons with specific emissions b) in a csv format, regularly gridded in projection defined by EPSG c) in a combination of a csv file, in which the emissions are specified, and shape file in which the geometries are specified. The possible keys in dictionary item in inventory\_input file for the area sources are in Table \ref{table:1}.
 
 
 \subsubsection{Line sources}
@@ -283,12 +280,12 @@ units & 'mg/year', 'g/year','kg/year', 't/year', 'kilot/year' & mandatory \\
 mask\_out & True (if mask\_out is not present the default is False) $^{*}$ & optional \\
  \hline
 \end{tabular}
-\caption{Keys in inventory\_input file for the point sources }
+\caption{Keys in inventory\_input file for the point sources \\ $^{*}$ If mask\_out = True the mask shape file defined in the path  mask\_point in emPY\_config\_file.py will be applied.
+}
 \label{table:3}
 \end{table}
 \end{center}
 
-$^{*}$ If mask\_out = True the mask shape file defined in the path  mask\_point in emPY\_config\_file.py will be applied.
 
 
 The inventory type in inventory\_input.py selects the reader. The type \texttt{CAMS\_netCDF4} reads the CAMS-REG-ANT NetCDF files as area sources only. The type \texttt{CAMS\_netCDF4\_A+P} reads the same files, takes the GNFR sector A (power plants) as point sources and distributes the elevated emissions into the model layers using \texttt{emission\_height\_distribution.csv} and the layer top heights given in \texttt{cells\_top\_heights}. Pollutant names are converted by \texttt{def\_emis} and derived species by \texttt{new\_pollutants}. If an inventory contains \texttt{mask\_out}, its emissions are multiplied by the fraction of each grid cell outside the mask polygon (for example to remove a country from CAMS where a more detailed national inventory is used instead).
@@ -318,69 +315,132 @@ In config\_file.py user sets the input and output data file path, date range of 
 \sectionrule
 The CAMS-REG-ANT inventory provides European anthropogenic emissions on a regular latitude--longitude grid, one NetCDF file per pollutant and year, with one variable per GNFR sector (A--L). It can be used alone, or outside a region where a more detailed national inventory is available. The CAMS data need some preparation before they are read by emPY. The helper scripts for this are in the \texttt{post\_proc\_CAMS} directory, and an example configuration is in \texttt{configurations\_CAMS}.
 
+
+
 \subsection{Preparation of the CAMS input}
+
+
+
+\subsubsection{NMVOC speciation}
+The script \_nmvoc\_median\_gspro.py creates one NMVOC speciation profile for each GNFR sector and writes it in the emPY speciation file format. For each sector, the median of the country profiles is calculated for every detailed CAMS substance. The profile is normalised to sum to one and converted to CB6r3 species. For road transport (sector F), the sub-profiles F1--F4 are first averaged within each country.
+
+\paragraph{Inputs}
 \begin{itemize}
-    \item \textbf{Pollutants.} The yearly files of NOx, CO, SOx, NMVOC, NH3, CH4, PM10 and PM2.5 are read directly. Coarse particles are derived in \texttt{new\_pollutants} as PMC = PM10 $-$ PM2.5.
-    \item \textbf{NOx convention.} The NOx mass in CAMS-REG is expressed as NO, while most other inventories express it as NO2. The split of NOx into NO and NO2 in \texttt{new\_pollutants} has to follow the convention of the inventory, otherwise a part of the NOx mass is lost. Check the \texttt{standard\_name} and \texttt{molecular\_weight} attributes of the NetCDF variables before writing the formulas.
-    \item \textbf{PM2.5 components.} The CAMS PM2.5 speciation profiles (fractions of elemental carbon, organic carbon, sulphate, sodium and other minerals per country and GNFR sector) are first turned into a spatial GeoPackage. PM2.5 is then split into separate NetCDF files of PEC, POC, PSO4, PNA and PMOTHR in the same format as the original CAMS files, so they can be read as additional pollutants. Cells without a suitable profile use a default numerical profile, and the total mass is preserved. Note that POC is organic carbon, not organic matter.
-    \item \textbf{NMVOC profiles.} The detailed CAMS NMVOC profiles are converted to the surrogate species of the chemical mechanism (e.g. CB6r3) using a mapping table from CAMS substances to mechanism species. One profile per GNFR sector is created and appended to \texttt{spec\_file.csv}.
-    \item \textbf{Time profiles.} Monthly, weekly and hourly factors from the CAMS-REG temporal profiles are averaged over land grid cells and written to the emPY time-profile files (see below).
+    \item CAMS workbook (\texttt{README\_NMVOC\_and\_PM\_speciation.xlsx}, sheet \texttt{NMVOC\_detailed\_species}): substance codes, names, molar masses and numbers of carbon atoms.
+    \item CAMS profiles (\texttt{CAMS-REG-v8\_1\_NMVOC\_speciation\_substances.csv}): mass fractions of the detailed substances for each year, country and GNFR sector.
+    \item Mapping table (\texttt{cams\_nmvoc\_to\_cb6r3\_ae7.csv}): assignment of CAMS codes to CB6r3 species with mole ratios and mapping status.
+    \item Base speciation file (option \texttt{--base-spec-file}, by default \texttt{configurations\_CAMS/spec\_file.csv}). It must not contain the profiles 501--512; otherwise the script stops.
 \end{itemize}
+
+\paragraph{Outputs}
+\begin{itemize}
+    \item One CSV file, by default \texttt{configurations\_CAMS/spec\_file\_CAMS\_NMVOC\_median\_2022.csv}, containing the base speciation file with the CAMS profiles appended.
+    \item One profile for each GNFR sector, numbered 501 (A) to 512 (L).
+    \item In each row, \texttt{coef1} is the coefficient in mol of the CB6r3 species per gram of total NMVOC, \texttt{coef2} is 1 and \texttt{coef3} repeats \texttt{coef1}. The diagnostic species \texttt{UNR} is not written.
+\end{itemize}
+An existing output file is overwritten only with the option \texttt{--overwrite}. To use the result in emPY, copy it to (and also possibly adjust) \texttt{configurations\_CAMS/spec\_file.csv}.
+
+
+\subsubsection{Speciation of CAMS PM$_{2.5}$}
+CAMS provides PM$_{2.5}$ only as a total mass. Its chemical composition depends on the country and on the GNFR sector, so the speciation is done before emPY, on the original CAMS grid, using spatial profiles. In emPY the components are then read as separate pollutants.
+
+\paragraph{Step 1: spatial speciation profiles.}
+The CAMS PM$_{2.5}$ speciation table gives, for each country and GNFR sector, the fractions of PM$_{2.5}$ that are elemental carbon (EC), organic carbon (OC), sulphate (SO4), sodium (Na) and other minerals. The script \texttt{create\_pm\_speciation\_geopackage.py} joins these fractions to country boundaries and marine areas and stores them as polygons in a GeoPackage.
+
+\paragraph{Step 2: speciated PM$_{2.5}$ fields.}
+The script \texttt{speciate\_pm25\_netcdf.py} overlays the CAMS PM$_{2.5}$ grid with the GeoPackage and splits PM$_{2.5}$ in every grid cell and sector into five components:
+\begin{center}
+\begin{tabular}{lll}
+\hline
+Component & Profile column & File token \\
+\hline
+PEC & EC\_fine & pec \\
+POC & OC\_fine & poc \\
+PSO4 & SO4\_fine & pso4 \\
+PNA & Na\_fine & pna \\
+PMOTHR & OthMin\_fine & pmothr \\
+\hline
+\end{tabular}
+\end{center}
+\begin{itemize}
+    \item If a cell has no profile for its country and sector, a default numerical profile from \texttt{spec\_file.csv} is used, so no PM$_{2.5}$ mass is lost.
+    \item For road transport (sector F), CAMS gives four sub-profiles (F1--F4) but only one emission variable; a synthetic profile is built as the median of F1--F4.
+    \item The fractions are normalised to sum to one, and the script checks that the total mass is preserved.
+\end{itemize}
+The result is five NetCDF files with the same grid, sectors, units and file naming as the original CAMS files.
+
+\paragraph{Step 3: use in emPY.}
+The five files are placed so that \texttt{input\_file\_function} in \texttt{inventory\_input.py} finds them like any other CAMS pollutant. In \texttt{def\_emis} they are mapped to PEC, POC, PSO4, PNA and PMOTHR. The coarse fraction is derived in \texttt{new\_pollutants} as PMC = PM10 $-$ PM2.5, and PM2\_5 is listed in \texttt{not\_to\_output}, so that the PM2.5 mass is not counted twice. In the speciate program, profile 0 of \texttt{spec\_file.csv} passes the components through unchanged; no further PM speciation is applied. Note that POC is organic carbon, not organic matter.
+
+\subsubsection{Preparation of the CAMS time profiles}
+The time variation of the CAMS emissions uses the CAMS-REG-TEMPO temporal profiles. The script \texttt{post\_proc\_CAMS/time\_matrix\_preparation.py} converts them into the three time-profile files used by the time\_variate program, so that no change of the emPY code is needed.
+
+\paragraph{Inputs}
+\begin{itemize}
+    \item CAMS-REG-TEMPO daily temporal weights (0.1 x 0.1 degree, profile year 2020). For each GNFR sector the file contains daily factors (\texttt{FD\_*}), weekly factors (\texttt{FW\_*}) and hourly factors (\texttt{FH\_*}), but not every sector has all three components.
+    \item The default emPY time-profile files (\texttt{tv\_map\_em.csv}, \texttt{tv\_values.csv}, \texttt{tv\_series.csv}), used where CAMS provides no factor.
+    \item Country boundaries (Natural Earth), used as a land mask.
+\end{itemize}
+
+\paragraph{Procedure}
+\begin{itemize}
+    \item For every GNFR sector, the CAMS factors are averaged over the land grid cells of the domain; sea cells are excluded. The result is one profile per sector for the whole domain.
+    \item Daily factors are converted to twelve monthly means and replace the monthly factors. Weekly factors (7 values) and hourly factors (24 values) replace the weekly and hourly factors.
+    \item The CAMS hourly profiles are given in local standard time; for the domain this is CET (UTC+1) throughout the year.
+    \item If CAMS provides no factor for a component, the default factor of the corresponding SNAP category is used (for example SNAP 7 for road transport). The modified factors get new identifiers, so the original default profiles are not changed.
+    \item Road transport (sector F) has separate hourly profiles for weekdays, Saturdays and Sundays, which cannot be stored as one daily cycle. For this sector the daily, weekly and hourly factors are combined into one dated hourly series in UTC (years 2025--2035).
+\end{itemize}
+
+\paragraph{Outputs}
+\begin{itemize}
+    \item \texttt{tv\_map\_em\_CAMS.csv}: for every GNFR sector (A--L) the identifiers of its monthly, weekly and hourly profile, together with the default profiles.
+    \item \texttt{tv\_values\_CAMS.csv}: the default factors with the CAMS monthly, weekly and hourly factors added.
+    \item \texttt{tv\_series\_CAMS.csv}: the dated hourly factors (UTC) for road transport.
+\end{itemize}
+The files default output path is \texttt{post\_proc\_CAMS/data/timefac} and user need to copy them to the configuration directory. In \texttt{emission\_categories.csv} each CAMS category is assigned the time profile of its GNFR sector (A-L).
+
+\paragraph{Residential heating}
+For residential and other stationary combustion (sector C), the time variation can instead be computed from the model temperature: the daily factor is the heating degree days relative to their mean and is multiplied by an hourly profile. This array is passed to the time\_variate program through \texttt{dic\_array} in \texttt{emPY\_config\_file.py}, with the time-profile identifier as the key.
+
+
+
+
+
+
 
 \subsection{Configuration in inventory\_input.py}
 A CAMS inventory is defined by its type (\texttt{CAMS\_netCDF4} for area sources only, \texttt{CAMS\_netCDF4\_A+P} for 3D emissions with elevated sources), a function returning the input file for each pollutant, the names of the coordinate variables, the conversion of the CAMS pollutant names to internal names (\texttt{def\_emis}) and the mapping of the GNFR sectors to internal category numbers (\texttt{emission\_inventory}). For 3D emissions the vertical distribution of each sector is given in \texttt{emission\_height\_distribution.csv} (fraction of emissions in height intervals), and the top heights of the model layers in \texttt{cells\_top\_heights}. Pollutants needed only to derive other species can be excluded from the output by \texttt{not\_to\_output}.
 
-\subsection{Speciation of CAMS emissions}
-Each GNFR sector has its own internal category, and in \texttt{emission\_categories.csv} each category is assigned its own speciation profile. In \texttt{spec\_file.csv} the NMVOC profile of a sector converts grams of NMVOC to moles of the mechanism species: coef1 holds the coefficient in mol/g and coef2 is 1. The PM2.5 components prepared from the CAMS profiles are passed to the model species directly. The species names must match the names expected by the emission control file of the model (for example benzene as \texttt{BENZENE} in CMAQ cb6r3\_ae7\_aq), otherwise the model ignores them.
 
-\subsection{Time variation of CAMS emissions}
-The time profile of each category is set in \texttt{emission\_categories.csv}. The CAMS profiles use the same three files as other inventories:
-\begin{itemize}
-    \item \texttt{tv\_map\_em\_CAMS.csv} assigns to each GNFR sector the identifiers of its monthly, weekly and hourly profile;
-    \item \texttt{tv\_values\_CAMS.csv} contains the monthly, weekly and hourly factors. Where CAMS provides no factor, the default emPY factor is used;
-    \item \texttt{tv\_series\_CAMS.csv} contains dated factors in UTC, used for sectors whose profile is given as a time series (e.g. road transport).
-\end{itemize}
-For residential heating the daily factor can be computed from the model temperature (heating degree days relative to their mean) and multiplied by an hourly profile. The result is passed to the time\_variate program as an array in \texttt{dic\_array} of \texttt{emPY\_config\_file.py}, with the time-profile identifier as the key.
 
 %############################################################################################
 \section{Run the emPY software}
 \sectionrule
 Following next steps one can run the emPY sofware
 \begin{itemize}
-    \item cp -r case\_run case\_run\_orig
-    \item Be careful, the program read configuration from case\_run
-    \item adjust the emPY\_config\_file.py, inventory\_input.py, emissions\_categories.csv,
-    or possibly all other files in case\_run directory 
+    \item cd \{path\_to\_emPY\}/\ emPY
+    \item The program read configuration from configurations\_\{your\_configuration\}
+    \item copy some configuration i.e 
+    cp -r configurations\_new\_oper configurations\_\{your\_configuration\}  and adjust the emPY\_config\_file.py, inventory\_input.py, emissions\_categories.csv,
+    or possibly all other files in configurations\_\{your\_configuration\} directory 
     \item activate your proper python environment as conda activate my\_env
-    \item cd \$\{HOME emPY directory\}/to\_domain \\
-         ./run\_to\_domain.py $>$ ../case\_run/log\_to\_domain \\
-         after successfully running of the program you should obtain output data in numpy array files and csv with the structure as in the Appendix \ref{appendix} . This files represent yearly emissions in the domain in tons.
-    \item cd \$\{HOME emPY directory\}/speciate\\
-          ./run\_speciate.py $>$ ../case\_run/log\_speciate \\
+    \item python -m to\_domain.run\_to\_domain configurations\_\{your\_configuration\}.emPY\_config\_file args
+         \\ after successfully running of the program you should obtain output data in numpy array files and csv with the structure as in the Appendix \ref{appendix} . This files represent yearly emissions in the domain in tons.
+    \item python -m speciate.run\_spec configurations\_\{your\_configuration\}.emPY\_config\_file args \\
          after successfully running of the program you should obtain output data in numpy array files which contains yearly speciated emissions. For the point sources you obtain one csv files with  yearly speciated emissions and one CMAQ-ready netCDF4 file with stacks parameters.
-    \item cd \$\{HOME emPY directory\}/time\_variate\\
-          ./run\_time\_variate.py $>$ ../case\_run/log\_time\_variate \\
+    \item python -m time\_variation.time\_variation configurations\_\{your\_configuration\}.emPY\_config\_file args \\
          after successfully running of the program you should obtain for each day in simulation 2 kinds of the output data in CMAQ-ready netCDF4 files one for the area surface emissions and second for the elevated point sources.   \\
-     \item The output files can be used directly in CMAQ: the area file as a gridded emission stream (GR\_EMIS) and the stack file with the stack parameters as a point-source stream (STK\_EMIS, STK\_GRPS).
-     \item After finishing your simulation cp -r case\_run case\_run\_\{name\_of\_archived\_simulation\}. When you will start the new simulation you need to adjust script in the case\_run folder.    
+     \item The output files can be used directly in CMAQ: the area file as a gridded emission stream (GR\_EMIS) and the stack file with the stack parameters as a point-source stream (STK\_EMIS, STK\_GRPS). 
 \end{itemize}{}
 %If you want to run the benchmark data you can just set case\_path to the case\_run path and adjust config\_file.py, inventory\_input.py with proper iput and output directories. The benchmark data are on the GitHub page of the emPY project.
 
 
-If you want to view intermediate data produce during the run of the emPY software, Python offers a lot of libraries for great visualisation. We offer simple tool npyview in tools directory, which can be used as follows: \newline
-\\
-npyview \quad 2D\_numpy\_array.npy  
-\\
-\\
-you just need to add path to your .bashrc file for example as: \\ 
-\\
-alias npyview='path\_to\_npyview\_tool/npyview.py'
+
 
 \section{Projects in which the emPY software was used}
 \sectionrule
 
-Meantime the emPY software was used in two large project in which the impact of emission reduction scenarios on the concentrations was assessed using the chemical-transport model. One was the Reimbursable Advisory Services (RAS) project by World Bank. The results of this project should be included in the Air Protection Strategy of Slovak Republic. The second project in which emPY was used is international LIFE-IP Integrated Project “Implementation of Air Quality Plan for Małopolska Region  Małopolska in a healthy atmosphere”. In this project 101 emission inventories are used as inputs to emPY and it is a most complex case in which the emPY was tested. Besides this two project the emPY software was also used as the emission input for the CMAQ detailed 1.5 km resolution simulation, from which the air quality maps for the year 2017 was done. These maps was also included in the Fairmode EU Composite Maps exercise. The emPY software was also used as an input in the calculation of district concentrations of specific air pollutants in Slovakia which is now used in the project: Drivers and health impacts of the ambient air pollution.
-
+Meantime the emPY software was used in two large project in which the impact of emission reduction scenarios on the concentrations was assessed using the chemical-transport model. One was the Reimbursable Advisory Services (RAS) project by World Bank. The results of this project should be included in the Air Protection Strategy of Slovak Republic. The second project in which emPY was used is international LIFE-IP Integrated Project “Implementation of Air Quality Plan for Małopolska Region  Małopolska in a healthy atmosphere”. In this project 101 emission inventories are used as inputs to emPY and it is a most complex case in which the emPY was tested. Besides this two project the emPY software was also used as the emission input for the CMAQ detailed 1.5 km resolution simulation, from which the air quality maps for the year 2017 was done. These maps was also included in the Fairmode EU Composite Maps exercise. The emPY software was also used as an input in the calculation of district concentrations of specific air pollutants in Slovakia which is now used in the project: Drivers and health impacts of the ambient air pollution. Since 2024, emPY has been used in the operational air-quality forecast at SHMU to prepare the emission inputs for the CMAQ model with 2 km horizontal resolution. The emPY software was also used in the DEODE project (Destination Earth On-Demand Extremes) to prepare the emission inputs for CMAQ. In DEODE, CMAQ runs on demand as one of the seven members of an ensemble of air-quality models.
 
 
 \section{Conclusions}
@@ -465,7 +525,7 @@ The file structure of the emPY software is following:
 \newline
 ~~emPY/\\
 $~~|$ \\
-$+--$ case\_run/ \\
+$+--$ configurations\_case/ \\
 $~~|$\qquad \quad$~|$\\  
 $~~|$\qquad \quad$+--$ emPY\_config\_file.py\\
 $~~|$\qquad \quad $+--$ inventory\_input.py\\
@@ -501,18 +561,13 @@ $~~|$\qquad \qquad \qquad \qquad $+--$ gridded\_emision\_time.py\\
 $~~|$\qquad \qquad \qquad \qquad $+--$ point\_emision\_time.py\\
 $~~|$\qquad \qquad \qquad \qquad $+--$ time\_matrix.py\\
 $~~|$\qquad \quad $~|$\\
-$+--$ tools/ \\
+$+--$ post\_proc\_CAMS/ \\
 $~~|$\qquad \quad $~|$\\
-$~~|$\qquad \quad$+--$ npyview/\\
-$~~|$\qquad \qquad \qquad \qquad$~|$\\
-$~~|$\qquad \qquad \qquad \qquad $+--$ npyview.py\\
-$~~|$\qquad \quad $~|$\\
-$~~|$\qquad \quad$+--$ mask\_out/\\
-$~~|$\qquad \qquad \qquad \qquad$~|$\\
-$~~|$\qquad \qquad \qquad \qquad $+--$ run\_mask\_out.py\\
-$~~|$\qquad \qquad \qquad \qquad $~|--$ src\_mask\_out/\\
-$~~|$\qquad \qquad \qquad \qquad \qquad \qquad$~|$ \\
-$~~|$\qquad \qquad \qquad \qquad \qquad \qquad$+--$ mask\_out.py\\
+$~~|$\qquad \quad$+--$ create\_nmvoc\_median\_gspro.py\\
+$~~|$\qquad \quad$+--$ create\_pm\_speciation\_geopackage.py\\
+$~~|$\qquad \quad$+--$ speciate\_pm25\_netcdf.py\\
+$~~|$\qquad \quad$+--$ time\_matrix\_preparation.py\\
+
 \newpage
 The file structure of the output data should to be following:\newline
 \newline
@@ -568,25 +623,6 @@ Note that the symbol '-' is important in the data structure of the output files 
 
 
 
-
-
-
-
-
-
-
-
-
-%
-
-
-%\end{flushleft}
-
-\section*{Directories for the CAMS input}
-\begin{itemize}
-    \item \texttt{post\_proc\_CAMS/} -- scripts for the preparation of the CAMS input (PM2.5 components, NMVOC profiles, time profiles). Generated data are written to its \texttt{data/} directory, which is not stored in git.
-    \item \texttt{configurations\_CAMS/} -- example configuration using the CAMS-REG-ANT inventory.
-\end{itemize}
 
 \end{document}
 
